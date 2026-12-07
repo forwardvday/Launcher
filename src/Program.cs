@@ -172,6 +172,9 @@ namespace GTA6Launcher
         private string launcherLatestNotes = "";
         private bool launcherUpdateAvailable;
         private bool launcherBusy;
+        private NotifyIcon trayIcon;
+        private bool trayHintShown;
+        private FormWindowState trayRestoreState = FormWindowState.Normal;
         private WebView2 web;
         private bool webReady;
         private string lastUpdateSignature = "";
@@ -219,6 +222,7 @@ namespace GTA6Launcher
                 if (File.Exists(ico)) Icon = new Icon(ico);
             }
             catch { }
+            InitTrayIcon();
 
             web = new WebView2();
             web.Dock = DockStyle.Fill;
@@ -238,6 +242,7 @@ namespace GTA6Launcher
                 try { if (updateTimer != null) updateTimer.Stop(); } catch { }
                 StopWatchers();
                 try { if (watchDebounce != null) { watchDebounce.Stop(); watchDebounce.Dispose(); } } catch { }
+                try { if (trayIcon != null) { trayIcon.Visible = false; trayIcon.Dispose(); trayIcon = null; } } catch { }
             };
 
             updateTimer = new System.Windows.Forms.Timer();
@@ -569,7 +574,8 @@ namespace GTA6Launcher
                 {
                     string layer = msg.ContainsKey("layer") ? Convert.ToString(msg["layer"]) : "";
                     string entry = msg.ContainsKey("entry") ? Convert.ToString(msg["entry"]) : "";
-                    LaunchLayer(layer, entry);
+                    bool minimizeAfterLaunch = msg.ContainsKey("minimize") && Convert.ToBoolean(msg["minimize"]);
+                    LaunchLayer(layer, entry, minimizeAfterLaunch);
                     return;
                 }
                 if (cmd == "open")
@@ -1924,7 +1930,7 @@ namespace GTA6Launcher
             return false;
         }
 
-        private void LaunchLayer(string layer, string entry)
+        private void LaunchLayer(string layer, string entry, bool minimizeAfterLaunch)
         {
             string dir = ResolveLayer(layer);
             if (dir == null) { Toast("找不到这个兼容层目录，可能刚被移动或改名。"); return; }
@@ -1937,19 +1943,19 @@ namespace GTA6Launcher
                 if (entry == "gui" && File.Exists(Path.Combine(dir, "larp-nerr.exe")))
                 {
                     StartVisible(Path.Combine(dir, "larp-nerr.exe"), dir);
-                    CloseSoon();
+                    AfterLaunch(minimizeAfterLaunch);
                     return;
                 }
                 if (entry == "console" && File.Exists(Path.Combine(dir, "darner.exe")))
                 {
                     StartHiddenConsole(Path.Combine(dir, "darner.exe"), dir);
-                    CloseSoon();
+                    AfterLaunch(minimizeAfterLaunch);
                     return;
                 }
                 if (entry == "menu" && File.Exists(Path.Combine(dir, "play.cmd")))
                 {
                     StartMenu(dir);
-                    CloseSoon();
+                    AfterLaunch(minimizeAfterLaunch);
                     return;
                 }
                 if (entry == "exe")
@@ -1957,7 +1963,7 @@ namespace GTA6Launcher
                     string exe = FindLayerExe(dir);
                     if (exe.Length == 0) { Toast("这个层没有找到可启动的 exe。"); return; }
                     StartVisible(exe, dir);
-                    CloseSoon();
+                    AfterLaunch(minimizeAfterLaunch);
                     return;
                 }
 
@@ -1973,7 +1979,7 @@ namespace GTA6Launcher
                 ps.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\"" +
                     (seriesS ? " -SeriesS" : "");
                 Process.Start(ps);
-                CloseSoon();
+                AfterLaunch(minimizeAfterLaunch);
             }
             catch (Exception ex)
             {
@@ -2234,6 +2240,99 @@ namespace GTA6Launcher
                 }));
             }
             catch { }
+        }
+
+        private void InitTrayIcon()
+        {
+            try
+            {
+                if (trayIcon != null) return;
+                trayIcon = new NotifyIcon();
+                trayIcon.Icon = Icon ?? SystemIcons.Application;
+                trayIcon.Text = uiLang == "en" ? "GTA6 Launcher" : "GTA6 启动器";
+                ContextMenuStrip menu = new ContextMenuStrip();
+                menu.Items.Add(uiLang == "en" ? "Show launcher" : "显示启动器", null, delegate { RestoreFromTray(); });
+                menu.Items.Add(uiLang == "en" ? "Exit" : "退出", null, delegate { CloseFromTray(); });
+                trayIcon.ContextMenuStrip = menu;
+                trayIcon.DoubleClick += delegate { RestoreFromTray(); };
+                trayIcon.Visible = false;
+            }
+            catch { trayIcon = null; }
+        }
+
+        private void AfterLaunch(bool minimizeAfterLaunch)
+        {
+            if (!minimizeAfterLaunch) return;
+            try
+            {
+                BeginInvoke(new Action(delegate { HideToTray(); }));
+            }
+            catch { }
+        }
+
+        private void HideToTray()
+        {
+            try
+            {
+                if (trayIcon == null) InitTrayIcon();
+                if (trayIcon == null)
+                {
+                    WindowState = FormWindowState.Minimized;
+                    return;
+                }
+                trayRestoreState = WindowState == FormWindowState.Minimized
+                    ? FormWindowState.Normal : WindowState;
+                trayIcon.Visible = true;
+                ShowInTaskbar = false;
+                Hide();
+                if (!trayHintShown)
+                {
+                    trayHintShown = true;
+                    try
+                    {
+                        trayIcon.ShowBalloonTip(2200,
+                            uiLang == "en" ? "GTA6 Launcher" : "GTA6 启动器",
+                            uiLang == "en" ? "Game launched. Double-click the tray icon to reopen the launcher."
+                                           : "游戏已启动。双击托盘图标可重新打开启动器。",
+                            ToolTipIcon.Info);
+                    }
+                    catch { }
+                }
+            }
+            catch
+            {
+                try { WindowState = FormWindowState.Minimized; } catch { }
+            }
+        }
+
+        private void RestoreFromTray()
+        {
+            try
+            {
+                if (trayIcon != null) trayIcon.Visible = false;
+                ShowInTaskbar = true;
+                Show();
+                WindowState = trayRestoreState == FormWindowState.Minimized
+                    ? FormWindowState.Normal : trayRestoreState;
+                Activate();
+                BringToFront();
+            }
+            catch { }
+        }
+
+        private void CloseFromTray()
+        {
+            try
+            {
+                if (trayIcon != null)
+                {
+                    trayIcon.Visible = false;
+                    trayIcon.Dispose();
+                    trayIcon = null;
+                }
+            }
+            catch { }
+            Close();
         }
 
         private void CloseSoon()

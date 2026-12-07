@@ -1014,8 +1014,8 @@
                 <button class="switch on" data-toggle aria-pressed="true" aria-label="隐藏 CMD 窗口"></button>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>启动后最小化启动器</strong><small>游戏起来后自动收起，不抢焦点</small></div>
-                <button class="switch" data-toggle aria-pressed="false" aria-label="启动后最小化"></button>
+                <div class="setting-copy"><strong>启动后最小化启动器</strong><small>游戏起来后收进托盘，不抢焦点</small></div>
+                <button class="switch" id="minimizeAfterLaunch" data-toggle aria-pressed="false" aria-label="启动后最小化到托盘"></button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>关闭时最小化到托盘</strong><small>点关闭不退出，继续后台监控更新</small></div>
@@ -1258,7 +1258,14 @@
 
   let savedShowVersion = true;
   try { savedShowVersion = localStorage.getItem('gta6.launcher.showVersion') !== '0'; } catch (e) { }
-  const state = { selected:'', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[], layerRoot:'', toolRoot:'', interval:30, showVersion:savedShowVersion };
+  let savedMinimizeAfterLaunch = false;
+  try { savedMinimizeAfterLaunch = localStorage.getItem('gta6.launcher.minimizeAfterLaunch') === '1'; } catch (e) { }
+  let translationCache = {};
+  try { translationCache = JSON.parse(localStorage.getItem('gta6.launcher.translations') || '{}') || {}; } catch (e) { translationCache = {}; }
+  const translationPending = {};
+  const translationFailed = {};
+  function translationKey(text, target){ return String(target || 'zh') + '|' + String(text || ''); }
+  const state = { selected:'', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[], layerRoot:'', toolRoot:'', interval:30, showVersion:savedShowVersion, minimizeAfterLaunch:savedMinimizeAfterLaunch };
   const $ = (sel, root=document) => root.querySelector(sel);
   const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
 
@@ -1266,9 +1273,92 @@
   function L(zh, en){ return isEn() ? en : zh; }
   function tr(text){
     if (text == null) return '';
-    if (!isEn()) return String(text);
-    const out = i18nLookup(String(text).replace(/\s+/g, ' '));
-    return out == null ? String(text) : out;
+    const raw = String(text);
+    if (isEn()) {
+      const out = i18nLookup(raw.replace(/\s+/g, ' '));
+      if (out != null) return out;
+    }
+    const cached = translationCache[translationKey(raw, i18nLang)];
+    return cached == null ? raw : cached;
+  }
+  function hasCjk(text){ return /[\u3400-\u9fff]/.test(String(text || '')); }
+  function needsTranslation(text, target){
+    const raw = String(text || '').trim();
+    if (!raw) return false;
+    const cjk = hasCjk(raw);
+    if (target === 'en') {
+      if (!cjk) return false;
+      return i18nLookup(raw.replace(/\s+/g, ' ')) == null;
+    }
+    if (cjk) return false;
+    return /[A-Za-z]/.test(raw);
+  }
+  function rerenderAfterTranslation(){
+    try {
+      renderBuildList();
+      renderDetail();
+      renderVersions();
+      renderToolsView();
+      renderUpdateStatus();
+      renderMonitorStatus();
+    } catch (e) { }
+  }
+  function ensureDynamicTranslations(){
+    const target = i18nLang === 'en' ? 'en' : 'zh';
+    const texts = [];
+    const add = (value) => {
+      const text = String(value == null ? '' : value).trim();
+      if (text) texts.push(text);
+    };
+    (Array.isArray(builds) ? builds : []).forEach(b => {
+      add(b && b.desc);
+      add(b && b.note);
+    });
+    (Array.isArray(state.toolItems) ? state.toolItems : []).forEach(item => add(item && item.summary));
+    const seen = {};
+    const todo = [];
+    texts.forEach(text => {
+      if (!needsTranslation(text, target)) return;
+      const key = translationKey(text, target);
+      if (translationCache[key] || translationFailed[key] || translationPending[key] || seen[key]) return;
+      seen[key] = 1;
+      todo.push(text);
+    });
+    if (todo.length) translateBatch(todo, target);
+  }
+  async function translateBatch(texts, target){
+    const source = target === 'en' ? 'zh-CN' : 'en';
+    const targetCode = target === 'en' ? 'en' : 'zh-CN';
+    let changed = false;
+    for (const text of texts) {
+      const key = translationKey(text, target);
+      if (translationCache[key]) continue;
+      translationPending[key] = true;
+      try {
+        const clipped = text.length > 480 ? text.slice(0, 480) : text;
+        const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(clipped)
+          + '&langpair=' + encodeURIComponent(source + '|' + targetCode);
+        const response = await fetch(url, { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        const translated = data && data.responseData ? data.responseData.translatedText : '';
+        const clean = String(translated == null ? '' : translated).trim();
+        if (clean && clean !== text && !/MYMEMORY WARNING/i.test(clean)) {
+          translationCache[key] = clean;
+          changed = true;
+        } else {
+          translationFailed[key] = true;
+        }
+      } catch (e) {
+        translationFailed[key] = true;
+      } finally {
+        delete translationPending[key];
+      }
+    }
+    if (changed) {
+      try { localStorage.setItem('gta6.launcher.translations', JSON.stringify(translationCache)); } catch (e) { }
+      rerenderAfterTranslation();
+    }
   }
   function buildTitle(b){ return b ? (b.folder || b.family || '—') : '—'; }
   function folderHasVersion(b){
@@ -1361,6 +1451,7 @@
     renderDetail();
     renderVersions();
     renderToolsView();
+    ensureDynamicTranslations();
   };
 
   window.setWindowSize = function(w, h){
@@ -1487,7 +1578,7 @@
       if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval, data.lang);
       if (data.cmd === 'launcherVersion') window.setLauncherVersion(data.version);
       if (data.cmd === 'launcherUpdate') window.setLauncherUpdate(data);
-      if (data.cmd === 'tools') { state.toolItems = data.list || []; if (state.view === 'tools') renderToolsView(); }
+      if (data.cmd === 'tools') { state.toolItems = data.list || []; if (state.view === 'tools') renderToolsView(); ensureDynamicTranslations(); }
       if (data.cmd === 'toast') showToast(data.text || '');
     });
   }
@@ -1685,7 +1776,7 @@
     });
     $('#launchBtn')?.addEventListener('click', () => {
       if (disabled) { showToast(L('原仓库入口还没接入；先在六家里选一个。', 'The upstream entry is not connected yet; pick one of the six builds first.')); return; }
-      if (!hostPost({cmd:'launch', layer:b.id, entry:selectedEntry.id})) {
+      if (!hostPost({cmd:'launch', layer:b.id, entry:selectedEntry.id, minimize:!!state.minimizeAfterLaunch})) {
         showToast(L('请从 GTA6 启动器打开本页面。', 'Open this page from the GTA6 Launcher.'));
       }
     });
@@ -1937,11 +2028,17 @@
     }
   });
 
-  // 设置开关（仅演示）
+  // 设置开关（启动后最小化已接入，其他仍为演示）
   $$('[data-toggle]').forEach(el => {
     el.addEventListener('click', () => {
       const on = el.classList.toggle('on');
       el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (el.id === 'minimizeAfterLaunch') {
+        state.minimizeAfterLaunch = on;
+        try { localStorage.setItem('gta6.launcher.minimizeAfterLaunch', on ? '1' : '0'); } catch (e) { }
+        showToast(L(`启动后最小化到托盘：已${on ? '开启' : '关闭'}`, `Minimize to tray after launch: ${on ? 'on' : 'off'}`));
+        return;
+      }
       const label = el.closest('.setting-row')?.querySelector('strong')?.textContent || '设置';
       showToast(L(`${tr(label)}：已${on ? '开启' : '关闭'}（样板演示）`, `${tr(label)}: ${on ? 'on' : 'off'} (demo)`));
     });
@@ -2106,7 +2203,7 @@
     "隐藏 CMD / PowerShell 窗口": "Hide CMD / PowerShell windows",
     "只保留启动器和游戏窗口，日志写文件": "Keep only the launcher and game windows; logs go to a file",
     "启动后最小化启动器": "Minimize launcher after launch",
-    "游戏起来后自动收起，不抢焦点": "Tucks away once the game starts; does not steal focus",
+    "游戏起来后收进托盘，不抢焦点": "Tucks into the tray once the game starts; does not steal focus",
     "关闭时最小化到托盘": "Minimize to tray on close",
     "点关闭不退出，继续后台监控更新": "Close keeps it running in the background for update monitoring",
     "界面语言": "Interface language",
@@ -2463,6 +2560,7 @@
     var searchBox = $('#searchInput');
     if (searchBox) searchBox.placeholder = i18nLang === "en" ? "Search builds / versions" : "搜索构建 / 版本";
     i18nPaintSwitch();
+    ensureDynamicTranslations();
   }
 
   $$(".lang-switch button").forEach(function (button) {
@@ -2521,11 +2619,18 @@
     paintShowVersion();
   }
 
+  const minimizeAfterLaunchSwitch = $('#minimizeAfterLaunch');
+  if (minimizeAfterLaunchSwitch) {
+    minimizeAfterLaunchSwitch.classList.toggle('on', !!state.minimizeAfterLaunch);
+    minimizeAfterLaunchSwitch.setAttribute('aria-pressed', state.minimizeAfterLaunch ? 'true' : 'false');
+  }
+
   // 初始化
   renderBuildList();
   renderDetail();
   renderVersions();
   renderToolsView();
+  ensureDynamicTranslations();
   const resetContentScroll = () => {
     const content = $('.content');
     if (content) content.scrollTop = 0;
