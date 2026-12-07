@@ -1,0 +1,1988 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA6 启动器</title>
+<style>
+  :root{
+    --ink:#f4f4f8;
+    --muted:#9a9aab;
+    --dim:#6f6f80;
+    --bar:rgba(33,33,46,.8);
+    --panel:rgba(24,24,35,.76);
+    --panel-2:rgba(31,31,45,.72);
+    --line:rgba(255,255,255,.08);
+    --line-strong:rgba(255,255,255,.14);
+    --pink:#ff4d9d;
+    --cyan:#41e6ff;
+    --green:#5ce1a2;
+    --amber:#ffc857;
+    --purple:#b388ff;
+    --shadow:0 24px 80px rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:#07070c;
+    color:var(--ink);
+    font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    overflow:hidden;
+  }
+  button,input{font:inherit}
+  button{color:inherit}
+  .stage{
+    min-height:100vh;
+    display:grid;
+    place-items:center;
+    padding:0;
+    background:
+      radial-gradient(900px 500px at 18% 8%, rgba(65,230,255,.10), transparent 62%),
+      radial-gradient(800px 520px at 88% 18%, rgba(255,77,157,.12), transparent 64%),
+      radial-gradient(700px 500px at 50% 100%, rgba(179,136,255,.08), transparent 60%),
+      #07070c;
+  }
+  .app-window{
+    position:relative;
+    width:100vw;
+    height:100vh;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    border-radius:0;
+    border:0;
+    background:rgba(9,9,15,.74);
+    box-shadow:none;
+  }
+  .bg-art{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    z-index:0;
+    opacity:.92;
+    pointer-events:none;
+  }
+  .bg-fade{
+    position:absolute;
+    inset:0;
+    z-index:1;
+    pointer-events:none;
+    background:
+      linear-gradient(180deg, rgba(7,7,12,.06) 0%, rgba(7,7,12,.32) 44%, rgba(7,7,12,.78) 100%),
+      linear-gradient(90deg, rgba(7,7,12,.42), transparent 35%, transparent 68%, rgba(7,7,12,.34));
+  }
+  .topbar{
+    position:relative;
+    z-index:3;
+    flex:0 0 58px;
+    display:flex;
+    align-items:center;
+    gap:18px;
+    padding:0 16px;
+    background:var(--bar);
+    border-bottom:1px solid var(--line);
+    backdrop-filter:blur(20px);
+    -webkit-backdrop-filter:blur(20px);
+  }
+  .brand{display:flex;align-items:center;gap:10px;min-width:210px}
+  .brand-mark{
+    width:34px;height:34px;border-radius:10px;
+    display:grid;place-items:center;
+    font-size:18px;font-weight:900;letter-spacing:-.08em;color:#fff;
+    background:linear-gradient(135deg,#ff4d9d 0%,#ff7a45 46%,#41e6ff 100%);
+    box-shadow:0 0 24px rgba(255,77,157,.28), inset 0 0 0 1px rgba(255,255,255,.24);
+    text-shadow:0 1px 8px rgba(0,0,0,.4);
+  }
+  .brand-text{display:flex;flex-direction:column;line-height:1.08}
+  .brand-text strong{font-size:15px;letter-spacing:.04em}
+  .brand-text span{font-size:10px;color:var(--muted);margin-top:3px;letter-spacing:.05em}
+  .top-center{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:7px;
+    height:26px;padding:0 9px;border-radius:999px;
+    font-size:10.5px;color:#c9f7ea;
+    background:rgba(92,225,162,.08);
+    border:1px solid rgba(92,225,162,.22);
+    white-space:nowrap;
+  }
+  .status-pill.off{color:var(--muted);background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.10)}
+  .status-pill.off .pulse{background:var(--dim);animation:none;box-shadow:none}
+  .pulse{
+    width:6px;height:6px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 0 0 rgba(92,225,162,.55);
+    animation:pulse 2.2s ease-out infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(92,225,162,.5)}
+    70%{box-shadow:0 0 0 7px rgba(92,225,162,0)}
+    100%{box-shadow:0 0 0 0 rgba(92,225,162,0)}
+  }
+  .top-note{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-actions{display:flex;align-items:center;gap:9px;margin-left:auto}
+  .version-chip{font-size:10px;color:var(--dim);letter-spacing:.04em;white-space:nowrap;padding:0 1px}
+  .version-chip.has-update{color:var(--amber)}
+  .top-btn{
+    position:relative;height:28px;padding:0 10px;border-radius:8px;
+    border:1px solid var(--line-strong);
+    background:rgba(255,255,255,.045);
+    color:#cfcfda;font-size:10.5px;cursor:pointer;
+    transition:.18s;
+  }
+  .top-btn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22)}
+  .top-btn.checking{color:var(--amber);border-color:rgba(255,200,87,.3)}
+  .top-btn.has-update{
+    padding-left:20px;color:#ffe1a0;border-color:rgba(255,200,87,.55);
+    background:rgba(255,200,87,.12);box-shadow:0 0 0 1px rgba(255,200,87,.08),0 0 16px rgba(255,200,87,.12);
+  }
+  .top-btn.has-update::before{
+    content:"";position:absolute;left:9px;top:50%;width:5px;height:5px;border-radius:50%;
+    background:var(--amber);box-shadow:0 0 7px rgba(255,200,87,.8);transform:translateY(-50%);
+  }
+  .sample-badge{
+    height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:6px;
+    font-size:9.5px;letter-spacing:.06em;color:#ffe2a3;
+    border:1px solid rgba(255,200,87,.28);
+    background:rgba(255,200,87,.07);
+    white-space:nowrap;
+  }
+  .win-controls{display:flex;align-items:center;gap:2px;margin-left:4px;padding-left:8px;border-left:1px solid var(--line)}
+  .win-controls button{
+    width:34px;height:30px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;
+    background:transparent;color:#b9b9c8;cursor:pointer;transition:.15s;
+  }
+  .win-controls button:hover{background:rgba(255,255,255,.10);color:#fff}
+  .win-controls button.close:hover{background:#d9363e;color:#fff}
+  .win-controls svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .main{position:relative;z-index:2;display:flex;min-height:0;flex:1}
+  .sidebar{
+    flex:0 0 220px;
+    display:flex;flex-direction:column;
+    padding:16px 12px 12px;
+    background:var(--bar);
+    border-right:1px solid var(--line);
+    backdrop-filter:blur(20px);
+    -webkit-backdrop-filter:blur(20px);
+  }
+  .nav-group{display:grid;gap:4px}
+  .nav-item{
+    width:100%;height:40px;display:flex;align-items:center;gap:10px;
+    padding:0 10px;border:0;border-radius:10px;
+    background:transparent;color:var(--muted);
+    font-size:12px;text-align:left;cursor:pointer;
+    transition:.18s;position:relative;
+  }
+  .nav-item svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+  .nav-item:hover{background:rgba(255,255,255,.045);color:#e7e7ef}
+  .nav-item.active{
+    color:#fff;
+    background:linear-gradient(90deg,rgba(255,77,157,.16),rgba(65,230,255,.055));
+    box-shadow:inset 2px 0 0 var(--pink);
+  }
+  .nav-count{
+    margin-left:auto;min-width:18px;height:17px;padding:0 5px;
+    display:inline-flex;align-items:center;justify-content:center;
+    border-radius:5px;font-size:9px;color:#d7d7e2;background:rgba(255,255,255,.075);
+  }
+  .side-card{
+    margin-top:22px;padding:12px;border-radius:12px;
+    border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018));
+  }
+  .side-card-label{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+  .side-card-main{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12px;font-weight:600}
+  .side-card-sub{font-size:10px;color:var(--muted);margin-top:4px}
+  .side-link{
+    margin-top:9px;padding:0;border:0;background:transparent;
+    color:var(--cyan);font-size:10px;cursor:pointer;
+  }
+  .side-link:hover{color:#a9f4ff}
+  .side-bottom{margin-top:auto;padding-top:12px}
+  .monitor-row{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--muted)}
+  .monitor-row strong{margin-left:auto;font-weight:500;color:var(--green);font-size:10px}
+  .side-path{
+    margin-top:8px;font-size:9px;line-height:1.45;color:var(--dim);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .content{
+    flex:1;min-width:0;overflow:auto;
+    padding:20px 22px 18px;
+    scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent;
+  }
+  .content::-webkit-scrollbar,.build-list::-webkit-scrollbar,.detail-panel::-webkit-scrollbar{width:6px;height:6px}
+  .content::-webkit-scrollbar-thumb,.build-list::-webkit-scrollbar-thumb,.detail-panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:999px}
+  .view{display:none}
+  .view.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+  .eyebrow{font-size:9px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--pink)}
+  h1{font-size:23px;line-height:1.15;letter-spacing:-.025em;margin:3px 0 6px;font-weight:750}
+  .page-head p{margin:0;font-size:11.5px;line-height:1.55;color:var(--muted);max-width:540px}
+  .head-actions{display:flex;align-items:center;gap:7px;padding-top:2px;flex-shrink:0}
+  .search{
+    height:34px;display:flex;align-items:center;gap:7px;
+    padding:0 9px;border:1px solid var(--line);border-radius:9px;
+    background:rgba(255,255,255,.035);
+  }
+  .search svg{width:13px;height:13px;stroke:var(--dim);fill:none;stroke-width:1.8;stroke-linecap:round}
+  .search input{
+    width:132px;border:0;outline:0;background:transparent;
+    color:var(--ink);font-size:10.5px;
+  }
+  .search input::placeholder{color:var(--dim)}
+  .search:focus-within{border-color:rgba(65,230,255,.35);background:rgba(65,230,255,.035)}
+  .icon-btn{
+    height:34px;padding:0 10px;border-radius:9px;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);
+    color:#cfcfda;font-size:10.5px;cursor:pointer;transition:.18s;
+  }
+  .icon-btn:hover{background:rgba(255,255,255,.08);border-color:var(--line-strong)}
+  .launcher-grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
+  .build-list{display:grid;gap:8px;max-height:500px;overflow:auto;padding-right:3px}
+  .build-row{
+    position:relative;width:100%;display:flex;align-items:center;gap:11px;
+    padding:10px 12px;border-radius:13px;border:1px solid rgba(255,255,255,.065);
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
+    text-align:left;cursor:pointer;overflow:hidden;transition:.18s;
+  }
+  .build-row::before{
+    content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;
+    background:var(--accent);opacity:0;transition:.18s;
+  }
+  .build-row:hover{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03));border-color:rgba(255,255,255,.13);transform:translateX(1px)}
+  .build-row.active{
+    background:linear-gradient(90deg,rgba(255,255,255,.085),rgba(255,255,255,.025));
+    border-color:rgba(255,255,255,.18);
+    box-shadow:0 8px 24px rgba(0,0,0,.16);
+  }
+  .build-row.active::before{opacity:1}
+  .family-badge{
+    width:38px;height:38px;flex:0 0 38px;border-radius:11px;
+    display:grid;place-items:center;
+    font-size:12px;font-weight:850;letter-spacing:-.03em;
+    color:var(--accent);
+    background:radial-gradient(circle at 28% 20%,rgba(255,255,255,.14),transparent 62%),rgba(255,255,255,.035);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.075);
+  }
+  .family-badge.small-text{font-size:9.5px;letter-spacing:.02em}
+  .build-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .build-name{display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap;overflow:hidden}
+  .build-name strong{font-size:12.5px;font-weight:650;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis}
+  .build-version{font-size:10.5px;font-weight:600;color:var(--accent);letter-spacing:.01em;flex-shrink:0}
+  .build-desc{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .build-meta{display:flex;align-items:center;gap:6px;font-size:9.5px;color:var(--muted);flex-shrink:0}
+  .update-chip{
+    display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;
+    font-size:9px;font-weight:650;color:#ffe0a8;
+    border:1px solid rgba(255,200,87,.32);
+    background:rgba(255,200,87,.10);white-space:nowrap;
+  }
+  .update-banner{
+    display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:9px 10px;
+    border-radius:9px;border:1px solid rgba(255,200,87,.30);
+    background:linear-gradient(90deg,rgba(255,200,87,.12),rgba(255,200,87,.035));
+    font-size:10.5px;color:#ffe6b5;
+  }
+  .update-banner span{flex:1;min-width:0}
+  .update-banner button{
+    height:25px;padding:0 9px;border-radius:6px;border:1px solid rgba(255,200,87,.38);
+    background:rgba(255,200,87,.14);color:#ffe6b5;font-size:9.5px;cursor:pointer;white-space:nowrap;
+  }
+  .update-banner button:hover{background:rgba(255,200,87,.24)}
+  .chev{font-size:17px;line-height:1;color:var(--dim);flex-shrink:0}
+  .dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex-shrink:0}
+  .dot.ready{background:var(--green);box-shadow:0 0 8px rgba(92,225,162,.4)}
+  .dot.off{background:var(--dim);box-shadow:none}
+  .monitor-row strong.off{color:var(--muted)}
+  .dot.test{background:var(--amber);box-shadow:0 0 8px rgba(255,200,87,.35)}
+  .dot.pending{background:var(--dim);box-shadow:none}
+  .empty{padding:30px 16px;text-align:center;border:1px dashed var(--line);border-radius:13px;color:var(--dim);font-size:11px}
+  .detail-panel{
+    position:relative;overflow:auto;max-height:500px;
+    padding:16px;border-radius:16px;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(33,33,46,.88),rgba(18,18,28,.8));
+    box-shadow:var(--shadow);
+  }
+  .detail-panel::before{
+    content:"";position:absolute;left:18px;right:18px;top:0;height:2px;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.7;
+  }
+  .detail-head{display:flex;flex-direction:column;gap:7px}
+  .detail-top-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .detail-label{font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
+  .detail-status{font-size:9px;color:var(--green);display:flex;align-items:center;gap:5px}
+  .detail-status.test{color:var(--amber)}
+  .detail-status.pending{color:var(--dim)}
+  .detail-title{display:flex;align-items:center;gap:11px;margin-top:2px}
+  .detail-mark{
+    width:48px;height:48px;border-radius:13px;display:grid;place-items:center;
+    font-size:16px;font-weight:900;color:var(--accent);
+    background:radial-gradient(circle at 30% 18%,rgba(255,255,255,.15),transparent 62%),rgba(255,255,255,.04);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 0 26px rgba(255,255,255,.025);
+    flex-shrink:0;
+  }
+  .detail-mark.small-text{font-size:11px}
+  .detail-title h2{margin:0;font-size:18px;line-height:1.1;letter-spacing:-.02em}
+  .detail-version{font-size:11px;color:var(--accent);margin-top:4px;font-weight:600}
+  .detail-desc{font-size:11px;line-height:1.55;color:var(--muted);margin:8px 0 0}
+  .tag-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+  .tag{
+    display:inline-flex;align-items:center;height:21px;padding:0 7px;border-radius:6px;
+    font-size:9px;color:#cfcfda;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.065);
+  }
+  .tag.accent{color:var(--accent);background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09)}
+  .tag.green{color:var(--green);background:rgba(92,225,162,.08);border-color:rgba(92,225,162,.18)}
+  .hotkey-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:8px}
+  .hotkey-label{font-size:8.5px;color:var(--dim);letter-spacing:.08em;margin-right:2px}
+  .keycap{
+    display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 6px;border-radius:5px;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);
+    font-size:8.5px;color:#d8d8e2;white-space:nowrap;
+  }
+  .keycap kbd{font:inherit;font-weight:750;color:var(--accent);letter-spacing:.02em}
+  .hotkey-row.muted{font-size:8.5px;color:var(--dim)}
+  .meta-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+  .meta-grid.two{grid-template-columns:1.15fr 1fr;margin:11px 0}
+  .meta-item{padding:8px 9px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.055);min-width:0}
+  .meta-item span{display:block;font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+  .meta-item strong{display:block;font-size:10.5px;font-weight:500;color:#dcdce6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entry-picker{position:relative;height:26px;margin-top:1px}
+  .entry-trigger{
+    width:100%;height:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:0 18px 0 0;border:0;background:transparent;color:#dffbff;
+    font:inherit;font-size:10px;text-align:left;cursor:pointer;
+  }
+  .entry-trigger span{display:inline;margin:0;font-size:10px;font-weight:500;letter-spacing:0;text-transform:none;color:inherit}
+  .entry-trigger:hover{color:#fff}
+  .entry-picker::after{
+    content:"";position:absolute;right:7px;top:50%;width:6px;height:6px;
+    border-right:1.7px solid #a9efff;border-bottom:1.7px solid #a9efff;
+    transform:translateY(-68%) rotate(45deg);pointer-events:none;transition:.18s;
+  }
+  .entry-picker.open::after{transform:translateY(-25%) rotate(225deg)}
+  .entry-picker.disabled{opacity:.55}
+  .entry-picker.disabled .entry-trigger{cursor:not-allowed}
+  .entry-picker.disabled::after{display:none}
+  .entry-menu,.dropdown-menu{
+    display:none;position:absolute;top:calc(100% + 6px);z-index:80;padding:4px;
+    border-radius:10px;border:1px solid rgba(255,255,255,.10);
+    background:rgba(26,26,38,.94);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    box-shadow:0 16px 38px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .entry-menu{left:0;right:0;min-width:120px}
+  .entry-picker.open .entry-menu{display:block}
+  .entry-option{
+    width:100%;display:flex;align-items:center;padding:7px 9px;border:0;border-radius:7px;
+    background:transparent;color:#d9d9e4;font:inherit;font-size:10.5px;text-align:left;cursor:pointer;
+  }
+  .entry-option:hover{background:rgba(255,255,255,.075);color:#fff}
+  .entry-option.selected{background:rgba(65,230,255,.10);color:#bff5ff}
+  .entry-option.selected::after{content:"✓";margin-left:auto;color:var(--cyan);font-size:10px}
+  .dropdown{position:relative;flex-shrink:0}
+  .dropdown-menu{right:0;left:auto;min-width:132px}
+  #intervalDropdown .dropdown-menu{top:auto;bottom:calc(100% + 6px)}
+  .dropdown.open .dropdown-menu{display:block}
+  .dropdown-option{
+    width:100%;display:flex;align-items:center;padding:7px 10px;border:0;border-radius:7px;
+    background:transparent;color:#d9d9e4;font:inherit;font-size:10.5px;text-align:left;cursor:pointer;
+    white-space:nowrap;
+  }
+  .dropdown-option:hover{background:rgba(255,255,255,.075);color:#fff}
+  .dropdown-option.selected{background:rgba(65,230,255,.10);color:#bff5ff}
+  .dropdown-option.selected::after{content:"✓";margin-left:auto;color:var(--cyan);font-size:10px}
+  .dropdown-trigger{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    height:24px;padding:0 22px 0 8px;border-radius:5px;border:1px solid rgba(255,255,255,.12);
+    background:rgba(255,255,255,.055);color:var(--ink);font:inherit;font-size:10px;cursor:pointer;
+  }
+  .dropdown-trigger:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22)}
+  .dropdown-trigger:focus{outline:0;border-color:rgba(65,230,255,.42)}
+  .dropdown-caret{width:6px;height:6px;border-right:1.6px solid #9a9aa8;border-bottom:1.6px solid #9a9aa8;transform:translateY(-2px) rotate(45deg);transition:.18s}
+  .dropdown.open .dropdown-caret{transform:translateY(2px) rotate(225deg)}
+  .launch-btn{
+    width:100%;height:43px;border:0;border-radius:11px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    background:linear-gradient(135deg,var(--pink),#ff7a45);
+    color:#fff;font-size:12px;font-weight:750;letter-spacing:.02em;
+    box-shadow:0 10px 24px rgba(255,77,157,.18),inset 0 0 0 1px rgba(255,255,255,.17);
+    transition:.18s;
+  }
+  .action-row{display:flex;align-items:stretch;gap:7px}
+  .action-row .launch-btn{width:auto;flex:1;min-width:0}
+  .folder-btn{
+    flex:0 0 43px;width:43px;height:43px;border-radius:11px;
+    border:1px solid var(--line);background:rgba(255,255,255,.035);
+    color:var(--muted);display:grid;place-items:center;cursor:pointer;
+    transition:.18s;
+  }
+  .folder-btn:hover{background:rgba(255,255,255,.08);color:#e8e8f0;border-color:var(--line-strong)}
+  .folder-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .launch-btn:hover{transform:translateY(-1px);box-shadow:0 14px 28px rgba(255,77,157,.26),inset 0 0 0 1px rgba(255,255,255,.22)}
+  .launch-btn:active{transform:translateY(0)}
+  .launch-btn svg{width:14px;height:14px;fill:currentColor}
+  .launch-btn.disabled{
+    background:rgba(255,255,255,.055);color:var(--dim);box-shadow:none;cursor:not-allowed;
+  }
+  .launch-btn.disabled:hover{transform:none;box-shadow:none}
+  .ghost-btn{
+    width:100%;height:33px;margin-top:7px;border-radius:9px;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--muted);font-size:10.5px;
+    transition:.18s;
+  }
+  .ghost-btn:hover{background:rgba(255,255,255,.065);color:#e5e5ee}
+  .tool-section{margin-top:12px}
+  .section-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:8.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim)}
+  .section-label span:last-child{font-size:8.5px;letter-spacing:0;text-transform:none;color:var(--dim)}
+  .tool-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.05);background:rgba(255,255,255,.028);margin-bottom:4px}
+  .tool-icon{width:27px;height:27px;border-radius:8px;display:grid;place-items:center;font-size:8px;font-weight:800;color:var(--accent);background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.055);flex-shrink:0}
+  .tool-copy{min-width:0;flex:1}
+  .tool-copy strong{display:block;font-size:10.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tool-copy small{display:block;font-size:8.5px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tool-chip{flex-shrink:0;font-size:8px;padding:3px 5px;border-radius:5px;color:var(--green);background:rgba(92,225,162,.08);border:1px solid rgba(92,225,162,.18);white-space:nowrap}
+  .tool-chip.pending{color:var(--dim);background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.07)}
+  .mini-btn{flex-shrink:0;border:0;background:transparent;color:var(--cyan);font-size:8.5px;cursor:pointer;padding:2px}
+  .mini-btn:hover{color:#b7f7ff}
+  .tool-empty{padding:9px;border:1px dashed var(--line);border-radius:8px;font-size:9px;color:var(--dim);text-align:center}
+  .tool-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+  .tool-card{
+    display:flex;flex-direction:column;gap:10px;min-height:224px;
+    padding:15px;border-radius:15px;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(33,33,46,.8),rgba(18,18,28,.7));
+    box-shadow:0 12px 34px rgba(0,0,0,.18);
+  }
+  .tool-card-head{display:flex;align-items:center;gap:9px}
+  .tool-badge{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:10px;font-weight:850;color:var(--accent);background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);flex-shrink:0}
+  .tool-card h3{margin:0;font-size:13px;line-height:1.25}
+  .tool-card .tool-sub{font-size:9px;color:var(--dim);margin-top:3px}
+  .tool-card p{margin:0;font-size:10.5px;line-height:1.6;color:var(--muted)}
+  .compat-list{display:flex;flex-wrap:wrap;gap:4px}
+  .compat-chip{font-size:8px;padding:3px 5px;border-radius:4px;color:#cfcfda;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.055);white-space:nowrap}
+  .tool-card footer{margin-top:auto;display:flex;flex-direction:column;gap:6px}
+  .tool-install{
+    height:32px;border:0;border-radius:8px;cursor:pointer;
+    background:rgba(255,255,255,.075);color:#e8e8f0;font-size:10px;font-weight:550;
+    transition:.18s;
+  }
+  .tool-install:hover{background:rgba(255,255,255,.12)}
+  .tool-install:disabled{background:rgba(255,255,255,.035);color:var(--dim);cursor:not-allowed}
+  .tool-install-note{font-size:8.5px;color:var(--dim);text-align:center}
+  .current-chip{
+    display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 9px;border-radius:7px;
+    font-size:9.5px;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--line);white-space:nowrap;
+  }
+  .current-chip strong{color:#e8e8f0;font-weight:550}
+  .notice-card{
+    margin-top:13px;padding:11px 12px;border-radius:11px;
+    border:1px dashed rgba(255,255,255,.12);
+    background:rgba(255,255,255,.025);
+    font-size:10px;line-height:1.65;color:var(--muted);
+  }
+  .notice-card strong{color:#dddde8;font-weight:550}
+  .timeline{display:grid;gap:7px}
+  .version-row{
+    display:grid;grid-template-columns:150px minmax(0,1fr) 108px;align-items:center;gap:12px;
+    padding:11px 13px;border-radius:11px;border:1px solid var(--line);
+    background:rgba(255,255,255,.035);
+  }
+  .version-row:hover{background:rgba(255,255,255,.055)}
+  .v-name{display:flex;align-items:center;gap:7px;min-width:0;font-size:11.5px;font-weight:600}
+  .v-name i{width:3px;height:20px;border-radius:2px;background:var(--accent);flex-shrink:0}
+  .v-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .v-build{min-width:0;font-size:9.5px;color:var(--muted);line-height:1.45}
+  .v-build strong{display:block;color:#cfcfda;font-weight:500;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .v-build small{display:block;margin-top:2px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .v-status{justify-self:end;font-size:9px;color:var(--green);display:flex;align-items:center;gap:5px}
+  .v-status.test{color:var(--amber)}
+  .v-status.pending{color:var(--dim)}
+  .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .settings-card{padding:15px;border-radius:15px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(33,33,46,.8),rgba(18,18,28,.7))}
+  .settings-card h3{margin:0 0 8px;font-size:12px;letter-spacing:.01em}
+  .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.055)}
+  .setting-row:last-child{border-bottom:0}
+  .setting-copy{min-width:0}
+  .setting-copy strong{display:block;font-size:10.5px;font-weight:500}
+  .setting-copy small{display:block;font-size:9px;line-height:1.45;color:var(--dim);margin-top:3px}
+  .switch{
+    position:relative;flex:0 0 36px;width:36px;height:21px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.075);cursor:pointer;
+    transition:.18s;padding:0;
+  }
+  .switch::after{
+    content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
+    background:#8a8a9a;transition:.18s;box-shadow:0 1px 4px rgba(0,0,0,.3);
+  }
+  .switch.on{background:rgba(92,225,162,.24);border-color:rgba(92,225,162,.35)}
+  .switch.on::after{left:17px;background:var(--green)}
+  .value-pill{flex-shrink:0;font-size:9px;padding:3px 7px;border-radius:5px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);color:var(--muted);white-space:nowrap}
+  .path-pill{
+    flex-shrink:0;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:9px;padding:4px 8px;border-radius:5px;background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.10);color:var(--muted);cursor:pointer;text-align:right;
+  }
+  .path-pill:hover{color:#e8e8f0;background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.20)}
+  .size-editor{display:flex;align-items:center;gap:4px;flex-shrink:0;color:var(--muted);font-size:9px}
+  .size-editor input{
+    width:42px;height:24px;border-radius:5px;border:1px solid rgba(255,255,255,.10);
+    background:rgba(255,255,255,.045);color:var(--ink);font-size:10px;text-align:center;outline:none;
+  }
+  .size-editor input:focus{border-color:rgba(65,230,255,.42);background:rgba(65,230,255,.06)}
+  .size-editor button,.bg-actions button{
+    height:24px;padding:0 8px;border-radius:5px;border:1px solid rgba(255,255,255,.10);
+    background:rgba(255,255,255,.045);color:#d8d8e2;font-size:9px;cursor:pointer;
+  }
+  .size-editor button:hover,.bg-actions button:hover{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.20)}
+  .bg-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+  .custom-bg{
+    position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;
+    background-position:center;background-size:cover;background-repeat:no-repeat;transition:opacity .25s;
+  }
+  .custom-bg.active{opacity:.94}
+  .resize-handle{position:absolute;z-index:80;pointer-events:auto}
+  .resize-handle.n{top:0;left:12px;right:12px;height:6px;cursor:ns-resize}
+  .resize-handle.s{bottom:0;left:12px;right:12px;height:6px;cursor:ns-resize}
+  .resize-handle.w{left:0;top:12px;bottom:12px;width:6px;cursor:ew-resize}
+  .resize-handle.e{right:0;top:12px;bottom:12px;width:6px;cursor:ew-resize}
+  .resize-handle.nw{left:0;top:0;width:12px;height:12px;cursor:nwse-resize}
+  .resize-handle.ne{right:0;top:0;width:12px;height:12px;cursor:nesw-resize}
+  .resize-handle.sw{left:0;bottom:0;width:12px;height:12px;cursor:nesw-resize}
+  .resize-handle.se{right:0;bottom:0;width:12px;height:12px;cursor:nwse-resize}
+  .settings-note{margin-top:11px;font-size:9.5px;line-height:1.65;color:var(--dim)}
+  .bottombar{
+    position:relative;z-index:3;flex:0 0 42px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:0 14px;
+    background:var(--bar);border-top:1px solid var(--line);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    font-size:9.5px;color:var(--dim);
+  }
+  .addressbar{
+    display:flex;align-items:center;gap:6px;min-width:0;max-width:62%;
+    padding:4px 8px;border-radius:6px;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.055);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .addressbar svg{width:10px;height:10px;stroke:var(--dim);fill:none;stroke-width:1.8;flex-shrink:0}
+  .addressbar .path{overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+  .addressbar .sep{color:rgba(255,255,255,.18)}
+  .addressbar .selection{color:#cfcfda;overflow:hidden;text-overflow:ellipsis}
+  .bottom-meta{display:flex;align-items:center;gap:7px;white-space:nowrap;flex-shrink:0}
+  .bottom-meta .sample-text{color:var(--amber)}
+  .toast{
+    position:fixed;left:50%;bottom:34px;z-index:99;
+    max-width:min(560px,82vw);padding:10px 14px;border-radius:10px;
+    background:rgba(33,33,46,.96);border:1px solid rgba(255,255,255,.14);
+    box-shadow:0 16px 42px rgba(0,0,0,.5);
+    color:#eeeef5;font-size:11.5px;line-height:1.45;
+    opacity:0;transform:translate(-50%,8px);pointer-events:none;
+    transition:opacity .18s ease,transform .18s ease;
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* 可读性微调：整体字号上调，保持原来的层级 */
+  .brand-text strong{font-size:16px}
+  .brand-text span{font-size:11px}
+  .top-note{font-size:10.5px}
+  .top-btn{font-size:11.5px}
+  .sample-badge{font-size:10px}
+  .nav-item{font-size:13px}
+  .nav-count{font-size:9.5px}
+  .side-card-label{font-size:10px}
+  .side-card-main{font-size:13px}
+  .side-card-sub{font-size:11px}
+  .side-link{font-size:11px}
+  .monitor-row{font-size:11.5px}
+  .monitor-row strong{font-size:10.5px}
+  .side-path{font-size:10px}
+  .eyebrow{font-size:10px}
+  h1{font-size:26px}
+  .page-head p{font-size:13px}
+  .search input{font-size:11.5px}
+  .icon-btn{font-size:11.5px}
+  .build-name strong{font-size:14px}
+  .build-version{font-size:11.5px}
+  .build-desc{font-size:11px}
+  .build-meta{font-size:10.5px}
+  .detail-label{font-size:10px}
+  .detail-status{font-size:10px}
+  .detail-title h2{font-size:21px}
+  .detail-version{font-size:12.5px}
+  .detail-desc{font-size:12.5px;line-height:1.5}
+  .tag{font-size:10px;height:22px;padding:0 8px}
+  .hotkey-label{font-size:9.5px}
+  .keycap{font-size:10px;height:23px;padding:0 7px}
+  .meta-item span{font-size:9.5px}
+  .meta-item strong{font-size:12px}
+  .launch-btn{font-size:13.5px}
+  .section-label{font-size:9.5px}
+  .tool-copy strong{font-size:12px}
+  .tool-copy small{font-size:10px}
+  .tool-chip{font-size:9.5px}
+  .mini-btn{font-size:9.5px}
+  .tool-card h3{font-size:14.5px}
+  .tool-card .tool-sub{font-size:10px}
+  .tool-card p{font-size:12px}
+  .compat-chip{font-size:9px}
+  .tool-install{font-size:11px}
+  .tool-install-note{font-size:9.5px}
+  .current-chip{font-size:10.5px}
+  .notice-card{font-size:11px}
+  .v-name{font-size:13px}
+  .v-build strong{font-size:11px}
+  .v-build small{font-size:10.5px}
+  .v-status{font-size:10px}
+  .settings-card h3{font-size:13.5px}
+  .setting-copy strong{font-size:12px}
+  .setting-copy small{font-size:10px}
+  .value-pill{font-size:10px}
+  .settings-note{font-size:10.5px}
+  .bottombar{font-size:10.5px}
+  .addressbar{font-size:10px}
+  .tool-note{margin-top:6px;font-size:9.5px;line-height:1.5;color:var(--dim);padding:0 2px}
+  @media (max-width:1080px){
+    .launcher-grid{grid-template-columns:minmax(0,1fr) 292px}
+    .tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .top-center .top-note{display:none}
+  }
+  @media (max-width:900px){
+    .stage{padding:12px}
+    .app-window{width:96vw;height:92vh;min-height:560px}
+    .sidebar{flex-basis:72px;padding:14px 8px}
+    .brand{min-width:0}
+    .brand-text span{display:none}
+    .nav-item{justify-content:center;padding:0}
+    .nav-item span:not(.nav-count){display:none}
+    .nav-count{position:absolute;right:4px;top:3px;min-width:14px;height:14px;font-size:7px}
+    .side-card,.side-bottom{display:none}
+    .launcher-grid{grid-template-columns:1fr}
+    .detail-panel{max-height:none}
+    .build-list{max-height:340px}
+    .settings-grid{grid-template-columns:1fr}
+    .version-row{grid-template-columns:130px minmax(0,1fr) 90px}
+    .head-actions .search{display:none}
+  }
+  @media (max-width:620px){
+    .app-window{height:94vh;min-height:520px;border-radius:15px}
+    .topbar{padding:0 10px;gap:8px}
+    .brand-text strong{font-size:13px}
+    .top-center{display:none}
+    .sample-badge{display:none}
+    .content{padding:14px 13px}
+    h1{font-size:20px}
+    .page-head{flex-direction:column;gap:8px}
+    .build-list{max-height:300px}
+    .tool-grid{grid-template-columns:1fr}
+    .version-row{grid-template-columns:1fr 80px;gap:6px}
+    .v-build{grid-column:1 / -1;grid-row:2}
+    .bottombar{padding:0 9px}
+    .bottom-meta span:nth-child(n+3){display:none}
+    .addressbar{max-width:72%}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+
+  /* 可读性加强：整体字号再上一档 */
+  .brand-text strong{font-size:17px}
+  .brand-text span{font-size:12px}
+  .nav-item{font-size:14px}
+  .side-card-main{font-size:14px}
+  .side-card-sub,.monitor-row{font-size:12px}
+  .page-head p{font-size:14px}
+  h1{font-size:28px}
+  .build-list{max-height:640px;gap:10px}
+  .build-row{padding:14px 16px;gap:13px;border-radius:15px}
+  .family-badge{width:46px;height:46px;flex:0 0 46px;font-size:13px;border-radius:13px}
+  .build-name strong{font-size:16.5px}
+  .build-version{font-size:13px}
+  .build-desc{font-size:13px}
+  .build-meta{font-size:11.5px}
+  .chev{font-size:20px}
+  .detail-title h2{font-size:23px}
+  .detail-label{font-size:13px;letter-spacing:.08em}
+  .detail-status{font-size:12.5px;gap:6px}
+  .detail-status .dot{width:7px;height:7px}
+  .detail-version{font-size:13.5px}
+  .detail-desc{font-size:13.5px}
+  .tag{font-size:11px;height:24px}
+  .hotkey-label{font-size:10.5px}
+  .keycap{font-size:11px;height:25px}
+  .meta-item span{font-size:10.5px}
+  .meta-item strong{font-size:13px}
+  .launch-btn{font-size:14.5px}
+  .setting-row{padding:12px 0}
+  .setting-copy strong{font-size:14px}
+  .setting-copy small{font-size:11.5px}
+  .settings-card h3{font-size:15.5px}
+  .value-pill,.size-editor,.size-editor input,.size-editor button,.bg-actions button{font-size:11.5px}
+  .version-row{padding:13px 15px}
+  .v-name{font-size:15px}
+  .v-build strong{font-size:12.5px}
+  .v-build small{font-size:11.5px}
+  .v-status{font-size:11px}
+  .tool-card{min-height:252px;padding:16px}
+  .tool-card h3{font-size:16px}
+  .tool-card .tool-sub{font-size:11.5px}
+  .tool-card p{font-size:13.5px;line-height:1.65}
+  .tool-badge{width:44px;height:44px;font-size:11px}
+  .compat-chip{font-size:10px;padding:4px 6px}
+  .tool-install{height:36px;font-size:12.5px}
+  .tool-install-note{font-size:10.5px}
+  .current-chip{font-size:11.5px}
+  .notice-card{font-size:12px}
+  .bottombar{flex:0 0 54px;font-size:12px;padding:0 18px}
+  .addressbar{font-size:12px;padding:6px 10px}
+  .addressbar svg{width:12px;height:12px}
+  .bottom-meta{font-size:12.5px;gap:8px}
+  .monitor-row{font-size:14px;gap:8px}
+  .monitor-row strong{font-size:13px}
+  .side-path{font-size:11.5px}
+  .launcher-grid{grid-template-columns:minmax(0,1fr) 382px}
+  .detail-panel{max-height:none;overflow:visible;padding:18px}
+  .tool-row{padding:9px 10px;gap:9px}
+  .tool-icon{width:30px;height:30px;font-size:9px}
+  .tool-copy strong{font-size:13px}
+  .tool-copy small{font-size:11px;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .tool-chip{font-size:10px}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="app-window" aria-label="GTA6 启动器">
+
+    <div class="custom-bg" id="customBg"></div>
+    <div class="resize-handle n" data-resize="top"></div>
+    <div class="resize-handle s" data-resize="bottom"></div>
+    <div class="resize-handle w" data-resize="left"></div>
+    <div class="resize-handle e" data-resize="right"></div>
+    <div class="resize-handle nw" data-resize="topleft"></div>
+    <div class="resize-handle ne" data-resize="topright"></div>
+    <div class="resize-handle sw" data-resize="bottomleft"></div>
+    <div class="resize-handle se" data-resize="bottomright"></div>
+
+    <!-- ===== GTA6 背景：原创霓虹天际线，仅作样机氛围 ===== -->
+    <svg class="bg-art" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#080610"/>
+          <stop offset=".38" stop-color="#1b0d28"/>
+          <stop offset=".66" stop-color="#3a1232"/>
+          <stop offset="1" stop-color="#07070c"/>
+        </linearGradient>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffc46b"/>
+          <stop offset=".42" stop-color="#ff5fa8"/>
+          <stop offset="1" stop-color="#7a2bff"/>
+        </linearGradient>
+        <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2a102d"/>
+          <stop offset="1" stop-color="#07070c"/>
+        </linearGradient>
+        <linearGradient id="building" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#171323"/>
+          <stop offset="1" stop-color="#090910"/>
+        </linearGradient>
+        <filter id="blurBig"><feGaussianBlur stdDeviation="22"/></filter>
+        <filter id="blurSmall"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="glow"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+
+      <rect width="1200" height="700" fill="url(#sky)"/>
+      <g fill="#fff" opacity=".45">
+        <circle cx="150" cy="88" r="1.4"/><circle cx="285" cy="142" r="1.1"/><circle cx="408" cy="64" r="1.2"/>
+        <circle cx="560" cy="116" r="1.1"/><circle cx="690" cy="72" r="1.3"/><circle cx="806" cy="150" r="1"/>
+        <circle cx="1010" cy="80" r="1.2"/><circle cx="1120" cy="132" r="1.1"/>
+      </g>
+
+      <circle cx="885" cy="225" r="128" fill="url(#sun)" opacity=".6" filter="url(#blurBig)"/>
+      <circle cx="885" cy="225" r="58" fill="url(#sun)" opacity=".92"/>
+      <g opacity=".3" filter="url(#glow)">
+        <path d="M760 238 H1010" stroke="#ff4d9d" stroke-width="2"/>
+        <path d="M785 258 H985" stroke="#ff4d9d" stroke-width="1"/>
+      </g>
+
+      <rect y="430" width="1200" height="270" fill="url(#water)" opacity=".9"/>
+      <rect y="428" width="1200" height="2" fill="#ff4d9d" opacity=".5" filter="url(#blurSmall)"/>
+
+      <g fill="url(#building)">
+        <path d="M0 430 V305 H38 V272 H60 V310 H96 V258 H118 V318 H150 V292 H176 V430Z"/>
+        <path d="M196 430 V332 H220 V300 H250 V342 H276 V286 H300 V318 H326 V430Z"/>
+        <path d="M350 430 V350 H372 V322 H402 V365 H430 V300 H452 V330 H480 V430Z"/>
+        <path d="M512 430 V286 H534 V260 H558 V302 H584 V244 H608 V282 H634 V430Z"/>
+        <path d="M660 430 V330 H684 V306 H710 V348 H738 V292 H762 V326 H790 V430Z"/>
+        <path d="M816 430 V318 H842 V286 H868 V330 H896 V270 H920 V304 H946 V430Z"/>
+        <path d="M972 430 V342 H996 V312 H1022 V356 H1050 V300 H1074 V332 H1102 V430Z"/>
+        <path d="M1130 430 V292 H1152 V262 H1178 V306 H1200 V430Z"/>
+      </g>
+
+      <g opacity=".85">
+        <g fill="#ff4d9d" opacity=".4">
+          <rect x="22" y="330" width="4" height="18"/><rect x="44" y="292" width="3" height="12"/>
+          <rect x="70" y="326" width="4" height="15"/><rect x="104" y="282" width="3" height="20"/>
+          <rect x="126" y="296" width="4" height="11"/><rect x="158" y="312" width="3" height="18"/>
+          <rect x="226" y="348" width="4" height="12"/><rect x="258" y="316" width="3" height="16"/>
+          <rect x="286" y="306" width="4" height="20"/><rect x="362" y="366" width="3" height="13"/>
+          <rect x="410" y="338" width="4" height="18"/><rect x="438" y="318" width="3" height="12"/>
+          <rect x="522" y="304" width="4" height="18"/><rect x="566" y="274" width="3" height="16"/>
+          <rect x="594" y="260" width="4" height="22"/><rect x="672" y="348" width="3" height="14"/>
+          <rect x="720" y="326" width="4" height="18"/><rect x="746" y="310" width="3" height="12"/>
+          <rect x="828" y="336" width="4" height="16"/><rect x="876" y="302" width="3" height="20"/>
+          <rect x="906" y="288" width="4" height="13"/><rect x="984" y="360" width="3" height="18"/>
+          <rect x="1032" y="334" width="4" height="15"/><rect x="1060" y="318" width="3" height="20"/>
+          <rect x="1142" y="310" width="4" height="14"/><rect x="1166" y="278" width="3" height="18"/>
+        </g>
+        <g fill="#41e6ff" opacity=".22">
+          <rect x="34" y="354" width="4" height="14"/><rect x="82" y="298" width="3" height="10"/>
+          <rect x="132" y="322" width="4" height="14"/><rect x="164" y="282" width="3" height="10"/>
+          <rect x="238" y="326" width="4" height="12"/><rect x="294" y="342" width="3" height="10"/>
+          <rect x="380" y="316" width="4" height="14"/><rect x="420" y="352" width="3" height="10"/>
+          <rect x="540" y="282" width="4" height="14"/><rect x="576" y="318" width="3" height="12"/>
+          <rect x="690" y="318" width="4" height="12"/><rect x="752" y="348" width="3" height="10"/>
+          <rect x="850" y="306" width="4" height="14"/><rect x="884" y="344" width="3" height="10"/>
+          <rect x="1006" y="326" width="4" height="12"/><rect x="1086" y="350" width="3" height="10"/>
+        </g>
+      </g>
+
+      <g opacity=".6">
+        <path d="M0 510 C180 500 360 516 540 506 S900 498 1200 512" stroke="#ff4d9d" stroke-width="1" fill="none" opacity=".28"/>
+        <path d="M0 548 C210 538 390 554 600 544 S930 538 1200 552" stroke="#41e6ff" stroke-width="1" fill="none" opacity=".16"/>
+        <path d="M0 596 C220 586 420 604 640 594 S960 586 1200 600" stroke="#ff4d9d" stroke-width="1" fill="none" opacity=".1"/>
+      </g>
+
+      <text x="600" y="430" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-size="390" letter-spacing="-30" fill="#ffffff" opacity=".022">VI</text>
+    </svg>
+    <div class="bg-fade"></div>
+
+    <!-- ===== 顶栏 ===== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">V</div>
+        <div class="brand-text">
+          <strong>VIctory</strong>
+          <span>GTA6 启动器</span>
+        </div>
+      </div>
+      <div class="top-center">
+        <span class="status-pill" id="monitorPill"><i class="pulse"></i>监控运行中</span>
+      </div>
+      <div class="top-actions">
+        <span class="version-chip" id="launcherVersion">v1.0</span>
+        <button class="top-btn" id="checkUpdate">检查更新</button>
+        <div class="win-controls" aria-label="窗口控制">
+          <button id="winMin" type="button" title="最小化" aria-label="最小化">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <button id="winMax" type="button" title="最大化" aria-label="最大化">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="1"/></svg>
+          </button>
+          <button id="winClose" class="close" type="button" title="关闭" aria-label="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="main">
+      <!-- ===== 左侧栏 ===== -->
+      <aside class="sidebar">
+        <div class="nav-group">
+          <button class="nav-item active" data-view="launcher">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 12 3l8 2.5v13L12 21l-8-2.5z"/><path d="M4 5.5 12 8l8-2.5M12 8v13"/></svg>
+            <span>启动器</span><span class="nav-count">6</span>
+          </button>
+          <button class="nav-item" data-view="tools">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6.5 3 3M5 19l4.5-4.5M13 4l7 7-2 2-7-7z"/><path d="m4 20 3-1 9.5-9.5-2-2L5 17z"/></svg>
+            <span>工具与补丁</span>
+          </button>
+          <button class="nav-item" data-view="versions">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+            <span>版本记录</span>
+          </button>
+          <button class="nav-item" data-view="settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1A8 8 0 0 0 14 5.6L13.7 3h-3.4L10 5.6a8 8 0 0 0-2.5 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a8 8 0 0 0 2.5 1.2l.3 2.6h3.4l.3-2.6a8 8 0 0 0 2.5-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>
+            <span>设置</span>
+          </button>
+        </div>
+
+        <div class="side-card">
+          <div class="side-card-label">更新状态</div>
+          <div class="side-card-main"><span class="dot ready" id="updateDot"></span><span id="updateText">已是最新</span></div>
+          <div class="side-card-sub" id="updateSub">正在读取本地仓库</div>
+          <button class="side-link" id="sideCheck">立即检查</button>
+        </div>
+
+        <div class="side-bottom">
+          <div class="monitor-row"><span class="dot ready" id="monitorDot"></span><span>后台监控</span><strong id="monitorStatus">运行中</strong></div>
+          <div class="side-path" title="D:\Games\GAT6\victory">D:\Games\GAT6\victory</div>
+        </div>
+      </aside>
+
+      <!-- ===== 主内容 ===== -->
+      <main class="content">
+        <!-- 视图：启动器 -->
+        <section class="view active" id="view-launcher">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">Build Selector</div>
+              <h1>选择兼容层</h1>
+              <p>从 victory 目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。</p>
+            </div>
+            <div class="head-actions">
+              <label class="search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+                <input id="searchInput" type="search" placeholder="搜索构建 / 版本" autocomplete="off">
+              </label>
+              <button class="icon-btn" id="rescan">重新扫描</button>
+            </div>
+          </div>
+
+          <div class="launcher-grid">
+            <div class="build-list" id="buildList" aria-label="兼容层列表"></div>
+            <aside class="detail-panel" id="detailPanel" aria-label="构建详情"></aside>
+          </div>
+        </section>
+
+        <!-- 视图：工具与补丁 -->
+        <section class="view" id="view-tools">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">Tools &amp; Patches</div>
+              <h1>工具与补丁</h1>
+              <p>启动器会扫描工具目录，能识别的直接列出来；需要手动注入的放在下面，只代开，不替你点注入。</p>
+            </div>
+            <div class="current-chip" id="toolsCurrent">当前：LARP v1.2.2</div>
+          </div>
+          <div class="section-label" style="margin-top:2px"><span>可安装工具</span><span>工具目录扫描</span></div>
+          <div class="tool-grid" id="toolGrid"></div>
+          <div class="section-label" style="margin-top:18px"><span>手动工具</span><span>启动器只代开，不自动注入</span></div>
+          <div class="tool-grid" id="manualGrid"></div>
+          <div class="notice-card">
+            <strong>工具说明：</strong>这里显示工具目录里实际扫描到的内容。01-启动器可安装 显示在上面，02-必须手动打开 和 03-外部工具 显示在下面；手动类只负责打开，不自动注入、不碰游戏本体。
+          </div>
+        </section>
+
+        <!-- 视图：版本记录 -->
+        <section class="view" id="view-versions">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">Version Ledger</div>
+              <h1>版本记录</h1>
+              <p>文件夹名看版本号，详情看精确 build。</p>
+            </div>
+          </div>
+          <div class="timeline" id="versionTimeline"></div>
+          <div class="notice-card">
+            <strong>命名规则：</strong>有语义版本的只写版本号（如 v2.0、v1.4.0）；只有 build 号的上游保留官方编号（如 2026.12.6.5、v2026.12.05.01-test）。启动器会用精确 build 判断是否更新。
+          </div>
+        </section>
+
+        <!-- 视图：设置 -->
+        <section class="view" id="view-settings">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">Settings</div>
+              <h1>设置</h1>
+              <p>默认窗口、启动背景、更新通知都在这里；设置会随窗口尺寸一起保存。</p>
+            </div>
+          </div>
+          <div class="settings-grid">
+            <div class="settings-card">
+              <h3>启动行为</h3>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>隐藏 CMD / PowerShell 窗口</strong><small>只保留启动器和游戏窗口，日志写文件</small></div>
+                <button class="switch on" data-toggle aria-pressed="true" aria-label="隐藏 CMD 窗口"></button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>启动后最小化启动器</strong><small>游戏起来后自动收起，不抢焦点</small></div>
+                <button class="switch" data-toggle aria-pressed="false" aria-label="启动后最小化"></button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>关闭时最小化到托盘</strong><small>点关闭不退出，继续后台监控更新</small></div>
+                <button class="switch on" data-toggle aria-pressed="true" aria-label="关闭时最小化到托盘"></button>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <h3>窗口与外观</h3>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>默认窗口尺寸</strong><small>屏幕宽 × 高百分比，居中显示</small></div>
+                <div class="size-editor">
+                  <input id="winW" type="text" inputmode="numeric" maxlength="3" value="61" aria-label="窗口宽度百分比">
+                  <span>%</span><span>×</span>
+                  <input id="winH" type="text" inputmode="numeric" maxlength="3" value="65" aria-label="窗口高度百分比">
+                  <span>%</span>
+                  <button id="applySize" type="button">应用</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>退出后尺寸</strong><small>按上次退出时的窗口大小还原</small></div>
+                <span class="value-pill">已开启</span>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>启动背景</strong><small>选一张本地图片作为启动器背景</small></div>
+                <div class="bg-actions">
+                  <input id="bgFile" type="file" accept="image/*" hidden>
+                  <button id="bgPick" type="button">更换</button>
+                  <button id="bgReset" type="button">默认</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>顶栏 / 左栏 / 底栏</strong><small>统一深色玻璃样式</small></div>
+                <span class="value-pill">#21212E · 80%</span>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <h3>更新与通知</h3>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>桌面更新提醒</strong><small>发现新版本时弹一次气泡，不刷屏</small></div>
+                <button class="switch on" data-toggle aria-pressed="true" aria-label="桌面更新提醒"></button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>启动器红点</strong><small>有更新时在对应构建上显示标记</small></div>
+                <button class="switch on" data-toggle aria-pressed="true" aria-label="启动器红点"></button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>检查频率</strong><small>后台监控 Release 与构建源</small></div>
+                <div class="dropdown" id="intervalDropdown" data-value="30">
+                  <button class="dropdown-trigger" id="intervalTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                    <span id="intervalLabel">30 秒</span>
+                    <i class="dropdown-caret" aria-hidden="true"></i>
+                  </button>
+                  <div class="dropdown-menu" id="intervalMenu" role="listbox" aria-label="检查频率">
+                    <button class="dropdown-option" type="button" data-value="0" role="option">实时</button>
+                    <button class="dropdown-option selected" type="button" data-value="30" role="option">30 秒</button>
+                    <button class="dropdown-option" type="button" data-value="60" role="option">1 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="180" role="option">3 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="300" role="option">5 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="600" role="option">10 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="900" role="option">15 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="1800" role="option">30 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="-1" role="option">关闭</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-card">
+              <h3>目录与版本</h3>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>兼容层目录</strong><small>启动器只扫描这里的版本文件夹</small></div>
+                <button class="path-pill" id="layersPath" data-pick="layers" type="button" title="点击选择兼容层目录">victory\</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>工具目录</strong><small>工具与补丁不跟版本文件夹混在一起</small></div>
+                <button class="path-pill" id="toolsPath" data-pick="tools" type="button" title="点击选择工具目录">victory\工具\</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>版本命名</strong><small>文件夹显示版本号，详情显示精确 build</small></div>
+                <span class="value-pill">已启用</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ===== 底栏：地址栏 + 状态 ===== -->
+    <footer class="bottombar">
+      <div class="addressbar" title="D:\Games\GAT6\victory">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span class="path">D:\Games\GAT6\victory</span>
+        <span class="sep">/</span>
+        <span class="selection" id="footerSelection">LARP v1.2.0</span>
+      </div>
+      <div class="bottom-meta">
+        <span id="footerSize">默认窗口 61% × 65%</span><span>·</span>
+        <span class="sample-text">启动器已连接</span>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+  let builds = Array.isArray(window.__HOST_LAYERS__) && window.__HOST_LAYERS__.length ? window.__HOST_LAYERS__ : [
+    {
+      id:'larp', family:'LARP', badge:'L', smallBadge:false, version:'v1.2.2',
+      desc:'上游原版 · F9/F10 · X/S', tag:'上游原版',
+      status:'就绪', statusKey:'ready', accent:'#41e6ff',
+      entry:'series-x.cmd', entries:[{id:'x',label:'Series X',file:'series-x.cmd'},{id:'s',label:'Series S',file:'series-s.cmd'}], build:'2026-12-07 · commit 3a4c0c7', size:'234 MB',
+      hotkeys:[{key:'F9',label:'监控窗'},{key:'F10',label:'设置菜单'},{key:'F7',label:'第一人称'}],
+      tools:['worldsmith','dlc','hdr'],
+      note:'原版 LARP 构建，适合先验证兼容性和画质。'
+    },
+    {
+      id:'cnf', family:'CNF-Larp', badge:'CNF', smallBadge:true, version:'v2.0',
+      desc:'CNF 整合 · F9/F10 · X/S', tag:'CNF 整合',
+      status:'就绪', statusKey:'ready', accent:'#ff4d9d',
+      entry:'series-x.cmd', entries:[{id:'x',label:'Series X',file:'series-x.cmd'},{id:'s',label:'Series S',file:'series-s.cmd'}], build:'build 2026.12.05.11.18', size:'33.9 MB',
+      hotkeys:[{key:'F9',label:'监控窗'},{key:'F10',label:'设置菜单'}],
+      tools:['worldsmith','swap','dlc'],
+      note:'CNF 的干净运行包，工具兼容面最大；精确 build 记在版本说明里。'
+    },
+    {
+      id:'gimzzy', family:'Gimzzy', badge:'G', smallBadge:false, version:'2.0.0',
+      desc:'Gimzzy 包 · F9/F10 · 菜单', tag:'自带菜单',
+      status:'就绪', statusKey:'ready', accent:'#ff9f43',
+      entry:'play.cmd', entries:[{id:'menu',label:'play.cmd',file:'play.cmd'}], build:'2026-12-06', size:'325.7 MB',
+      hotkeys:[{key:'F9',label:'监控窗'},{key:'F10',label:'设置菜单'}],
+      tools:['dlc','hdr'],
+      note:'自带 Series X/S 与分辨率菜单；启动器会把选择转交给它的菜单。'
+    },
+    {
+      id:'delusion', family:'DelusionFix', badge:'DF', smallBadge:true, version:'v1.5.1',
+      desc:'画质修正 · F9/F10 · X/S', tag:'画质修正',
+      status:'就绪', statusKey:'ready', accent:'#b388ff',
+      entry:'series-x.cmd', entries:[{id:'x',label:'Series X',file:'series-x.cmd'},{id:'s',label:'Series S',file:'series-s.cmd'}], build:'2026-12-07 09:10:42', size:'44.9 MB',
+      hotkeys:[{key:'F9',label:'监控窗'},{key:'F10',label:'设置菜单'}],
+      tools:['worldsmith','dlc','hdr'],
+      note:'LARP 分支的画质修正构建，适合和原版 LARP 对比。'
+    },
+    {
+      id:'nerr', family:'CNF-Larp-Nerr', badge:'N', smallBadge:false, version:'2026.12.6.5',
+      desc:'Nerr 启动器 · F9/F10 · GUI/X/S', tag:'GUI 启动器',
+      status:'就绪', statusKey:'ready', accent:'#5ce1a2',
+      entry:'larp-nerr.exe', entries:[{id:'gui',label:'larp-nerr.exe',file:'larp-nerr.exe'},{id:'x',label:'Series X',file:'series-x.cmd'},{id:'s',label:'Series S',file:'series-s.cmd'}], build:'2026-12-06 · commit 82cc094', size:'340.2 MB',
+      hotkeys:[{key:'F9',label:'监控窗'},{key:'F10',label:'设置菜单'}],
+      tools:['worldsmith','swap','dlc','hdr'],
+      note:'自带 larp-nerr GUI；启动器只负责隐藏黑框、统一图标和记录日志。'
+    },
+    {
+      id:'darner', family:'Darner', badge:'D', smallBadge:false, version:'v2026.12.05.01-test',
+      desc:'测试版 · 控制台程序', tag:'测试版',
+      status:'测试', statusKey:'test', accent:'#ffc857',
+      entry:'darner.exe', entries:[{id:'console',label:'darner.exe',file:'darner.exe'}], build:'SHA-256 477C08B0…', size:'21.8 MB',
+      hotkeys:[],
+      tools:['worldsmith','swap','dlc'],
+      note:'控制台程序，启动时自动隐藏窗口并重定向日志；适合追新，不建议当主力。'
+    },
+    {
+      id:'original', family:'原仓库', badge:'OR', smallBadge:true, version:'待接入',
+      desc:'上游原版构建 · 与六家并列', tag:'原仓库',
+      status:'待接入', statusKey:'pending', accent:'#9a9aab',
+      entry:'—', entries:[], build:'—', size:'—',
+      hotkeys:[],
+      tools:[],
+      note:'接入后按同一套扫描规则显示版本；现在只是入口占位，不会启动游戏。'
+    }
+  ];
+
+  const toolCatalog = {
+    worldsmith: {
+      name:'WorldSmith 修改器', badge:'WS', accent:'#41e6ff',
+      sub:'v2026.12.06 · F8 修改器 · F4 第一人称',
+      desc:'载具 21 分类、中文菜单和第一人称。新版用 CNF 注入入口，F4 已预置，避开 L&D 的 F5；LARP / Darner 走各自的 mods 安装。',
+      compat:['larp','cnf','delusion','nerr','darner']
+    },
+    swap: {
+      name:'L&D 人物替换', badge:'L&D', accent:'#ff4d9d',
+      sub:'F5 菜单 · alpha 1.3',
+      desc:'CNF 用 winmm.dll 注入，Darner 用 protagonist-swap.dll 放进 mods；F5 菜单和 WorldSmith 的 F4 第一人称不冲突，可同装。',
+      compat:['cnf','nerr','darner']
+    },
+    dlc: {
+      name:'DLC 解锁补丁', badge:'DLC', accent:'#5ce1a2',
+      sub:'通用版 · 同源启动器',
+      desc:'支持 larp / darner / victory 同源代码结构；只改启动器 4 字节，不动着色器缓存。',
+      compat:['larp','cnf','gimzzy','delusion','nerr','darner']
+    },
+    hdr: {
+      name:'HDR10 独立开关', badge:'HDR', accent:'#ffd166',
+      sub:'单独入口 · 不改原启动脚本',
+      desc:'给支持的兼容层生成一个单独的 HDR10 启动入口，原来的启动方式仍然可用。CNF-Larp v2.0 的程序不带 HDR 开关，灰色不可开；Darner 也不支持。',
+      kind:'toggle',
+      compat:['larp','gimzzy','delusion','nerr']
+    }
+  };
+
+  const manualCatalog = {
+    vicex: {
+      name:'ViceX 修改器', badge:'VX', accent:'#ff84b0',
+      sub:'独立 EXE · F5 菜单',
+      desc:'进游戏后运行 EXE，菜单才会挂上；启动器不能替你点注入。LARP 和 Darner 各一份，别混用。'
+    },
+    cptn: {
+      name:'CptnTrainer', badge:'CP', accent:'#ffb86b',
+      sub:'独立注入器 · F5 菜单',
+      desc:'Darner / FoxHound 专用；进游戏后运行注入器，启动器只负责代开。'
+    },
+    travers: {
+      name:'Travers', badge:'TR', accent:'#b388ff',
+      sub:'独立注入器 · Insert / END',
+      desc:'VIctory 专用；进游戏后选窗口注入，启动器不能自动完成。'
+    },
+    gta6master: {
+      name:'gta6master', badge:'GM', accent:'#5ce1a2',
+      sub:'独立注入器 · Insert / F5',
+      desc:'主要支持 VIctory；进游戏后在加载器里选窗口、点“注入 DLL”。'
+    },
+    cheatengine: {
+      name:'Cheat Engine 表', badge:'CE', accent:'#9aa0ff',
+      sub:'外部工具 · .CT 表',
+      desc:'必须先装 Cheat Engine；进游戏后手动载入 .CT 勾表项，启动器不能代装。'
+    }
+  };
+
+  const state = { selected:'cnf', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[] };
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  function hostPost(msg){
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(msg);
+      return true;
+    }
+    return false;
+  }
+
+  window.setLayers = function(list){
+    if (!Array.isArray(list) || !list.length) return;
+    builds = list;
+    if (!builds.some(b => b.id === state.selected)) {
+      const def = builds.find(b => b.isDefault) || builds[0];
+      state.selected = def.id;
+    }
+    const updates = builds.filter(b => b.updateAvailable);
+    const navCount = document.querySelector('.nav-count');
+    if (navCount) navCount.textContent = builds.length;
+    const updateText = $('#updateText');
+    const updateSub = $('#updateSub');
+    const updateDot = $('#updateDot');
+    if (updateText) updateText.textContent = updates.length ? `有 ${updates.length} 个新版` : '已是最新';
+    if (updateSub) updateSub.textContent = updates.length
+      ? updates.map(b => `${b.family} ${b.latestVersion}`).join(' · ')
+      : `${builds.length} 个构建已同步`;
+    if (updateDot) updateDot.className = 'dot ' + (updates.length ? 'test' : 'ready');
+    renderBuildList();
+    renderDetail();
+    renderVersions();
+    renderToolsView();
+  };
+
+  window.setWindowSize = function(w, h){
+    const wi = $('#winW');
+    const hi = $('#winH');
+    if (wi) wi.value = w;
+    if (hi) hi.value = h;
+    const fs = $('#footerSize');
+    if (fs) fs.textContent = `默认窗口 ${w}% × ${h}%`;
+  };
+
+  let launcherUpdate = { available:false, latest:'' };
+  window.setLauncherVersion = function(version){
+    const chip = $('#launcherVersion');
+    if (chip) chip.textContent = 'v' + String(version || '1.0');
+  };
+  window.setLauncherUpdate = function(data){
+    data = data || {};
+    const chip = $('#launcherVersion');
+    const btn = $('#checkUpdate');
+    if (chip && data.current) chip.textContent = 'v' + data.current;
+    if (!btn) return;
+    launcherUpdate.available = !!data.available;
+    launcherUpdate.latest = data.latest || '';
+    const state = data.state || (data.available ? 'available' : 'idle');
+    if (state === 'checking') {
+      btn.disabled = true;
+      btn.textContent = '检查中…';
+      btn.classList.remove('has-update');
+      btn.classList.add('checking');
+    } else if (state === 'downloading') {
+      btn.disabled = true;
+      btn.textContent = '下载更新…';
+      btn.classList.remove('has-update');
+      btn.classList.add('checking');
+    } else if (state === 'available') {
+      btn.disabled = false;
+      btn.textContent = `更新到 v${data.latest}`;
+      btn.classList.remove('checking');
+      btn.classList.add('has-update');
+      if (chip) chip.classList.add('has-update');
+    } else {
+      btn.disabled = false;
+      btn.textContent = '检查更新';
+      btn.classList.remove('checking', 'has-update');
+      if (chip) chip.classList.remove('has-update');
+    }
+    if (data.toast && data.message) showToast(data.message);
+  };
+
+  const intervalLabels = {
+    '0':'实时', '30':'30 秒', '60':'1 分钟', '180':'3 分钟', '300':'5 分钟',
+    '600':'10 分钟', '900':'15 分钟', '1800':'30 分钟', '-1':'关闭'
+  };
+
+  function closeDropdowns(){
+    $$('.dropdown.open, .entry-picker.open').forEach(el => {
+      el.classList.remove('open');
+      const trigger = el.querySelector('[aria-expanded]');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function setIntervalValue(value){
+    const key = String(value);
+    const dropdown = $('#intervalDropdown');
+    const label = $('#intervalLabel');
+    if (dropdown) dropdown.dataset.value = key;
+    if (label) label.textContent = intervalLabels[key] || '30 秒';
+    $$('#intervalMenu .dropdown-option').forEach(opt => {
+      opt.classList.toggle('selected', opt.dataset.value === key);
+    });
+  }
+
+  window.setPaths = function(layers, tools, interval){
+    const lp = $('#layersPath');
+    const tp = $('#toolsPath');
+    if (lp) { lp.textContent = layers || '选择文件夹'; lp.title = layers || '点击选择兼容层目录'; }
+    if (tp) { tp.textContent = tools || '选择文件夹'; tp.title = tools || '点击选择工具目录'; }
+    if (interval !== undefined && interval !== null) setIntervalValue(interval);
+    const off = Number(interval) < 0;
+    const realtime = Number(interval) === 0;
+    const pill = $('#monitorPill');
+    if (pill) {
+      pill.classList.toggle('off', off);
+      pill.innerHTML = `<i class="pulse"></i>${off ? '监控已关闭' : (realtime ? '实时监控中' : '监控运行中')}`;
+    }
+    const ms = $('#monitorStatus');
+    if (ms) {
+      ms.textContent = off ? '已关闭' : (realtime ? '实时' : '运行中');
+      ms.classList.toggle('off', off);
+    }
+    const md = $('#monitorDot');
+    if (md) md.classList.toggle('off', off);
+  };
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', (event) => {
+      const data = event.data || {};
+      if (data.cmd === 'layers') {
+        if (data.tools) state.toolItems = data.tools;
+        window.setLayers(data.list || []);
+        if (state.view === 'tools') renderToolsView();
+      }
+      if (data.cmd === 'windowSize') window.setWindowSize(data.w, data.h);
+      if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval);
+      if (data.cmd === 'launcherVersion') window.setLauncherVersion(data.version);
+      if (data.cmd === 'launcherUpdate') window.setLauncherUpdate(data);
+      if (data.cmd === 'tools') { state.toolItems = data.list || []; if (state.view === 'tools') renderToolsView(); }
+      if (data.cmd === 'toast') showToast(data.text || '');
+    });
+  }
+
+  function getSelected(){ return builds.find(b => b.id === state.selected) || builds[0]; }
+  function getEntry(b){
+    if (!b.entries || !b.entries.length) return { id:'none', label:'待接入', file:'—' };
+    const picked = state.entries[b.id];
+    return b.entries.find(e => e.id === picked) || b.entries[0];
+  }
+
+  function escHtml(value){
+    return String(value == null ? '' : value)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function localToolFor(id){
+    const items = Array.isArray(state.toolItems) ? state.toolItems : [];
+    const match = {
+      worldsmith: /worldsmith|修改器/i,
+      swap: /l\s*&\s*d|l＆d|人物替换/i,
+      dlc: /dlc|解锁/i,
+      hdr: /hdr/i
+    }[id];
+    return match ? (items.find(t => match.test(String(t.name || ''))) || null) : null;
+  }
+
+  function toolHint(id, t){
+    const local = localToolFor(id);
+    const source = String(t.sub || '');
+    const found = source.match(/\bF(?:[1-9]|1[0-2])\b/ig) || [];
+    let keys = Array.from(new Set(found.map(k => k.toUpperCase()))).join(' / ');
+    if (!keys && local && local.keys) keys = String(local.keys);
+    const summary = local && local.summary ? local.summary : (t.sub || '');
+    return `${keys ? keys : '无热键'} · ${summary}`;
+  }
+
+  function statusMarkup(b){
+    return `<span class="dot ${b.statusKey}"></span><span>${b.status}</span>`;
+  }
+
+  function renderBuildList(){
+    const list = $('#buildList');
+    const q = state.search.trim().toLowerCase();
+    const filtered = builds.filter(b => {
+      if (!q) return true;
+      return `${b.family} ${b.version} ${b.desc} ${b.tag} ${b.status}`.toLowerCase().includes(q);
+    });
+
+    if (!filtered.length){
+      list.innerHTML = `<div class="empty">没有匹配的构建。换个关键词，或点“重新扫描”。</div>`;
+      return;
+    }
+
+    list.innerHTML = filtered.map(b => `
+      <button class="build-row ${b.id === state.selected ? 'active' : ''}" style="--accent:${b.accent}" data-build="${b.id}" type="button">
+        <span class="family-badge ${b.smallBadge ? 'small-text' : ''}">${b.badge}</span>
+        <span class="build-main">
+          <span class="build-name"><strong>${b.family}</strong><span class="build-version">${b.version}</span></span>
+          <span class="build-desc">${b.desc}</span>
+        </span>
+        <span class="build-meta">${b.updateAvailable ? `<span class="update-chip">新版 ${b.latestVersion}</span>` : ''}${statusMarkup(b)}</span>
+        <span class="chev">›</span>
+      </button>
+    `).join('');
+
+    $$('[data-build]', list).forEach(el => {
+      el.addEventListener('click', () => selectBuild(el.dataset.build));
+    });
+  }
+
+  function renderDetail(){
+    const b = getSelected();
+    const selectedEntry = getEntry(b);
+    const panel = $('#detailPanel');
+    panel.style.setProperty('--accent', b.accent);
+
+    const toolRows = b.tools.length
+      ? b.tools.map(id => {
+          const t = toolCatalog[id];
+          const on = t.kind === 'toggle' && !!state.hdr[b.id];
+          return `
+            <div class="tool-row" style="--accent:${t.accent}">
+              <span class="tool-icon">${t.badge}</span>
+              <span class="tool-copy"><strong>${t.name}</strong><small>${escHtml(toolHint(id, t))}</small></span>
+              <span class="tool-chip ${on ? '' : 'pending'}">${t.kind === 'toggle' ? (on ? '已开启' : '可开启') : '可安装'}</span>
+              <button class="mini-btn" data-tool="${id}" type="button">${t.kind === 'toggle' ? (on ? '关闭' : '开启') : '管理'}</button>
+            </div>`;
+        }).join('')
+      : `<div class="tool-empty">接入原仓库构建后再配置工具</div>`;
+    const swapNote = b.id !== 'original' && !b.tools.includes('swap')
+      ? `<div class="tool-note">L&amp;D 人物替换仅支持 CNF / Darner / Nerr；当前 ${b.family} 不挂载。</div>`
+      : '';
+    const hdrNote = b.id !== 'original' && !b.tools.includes('hdr')
+      ? `<div class="tool-note">HDR10 仅支持 LARP / Gimzzy / DelusionFix / Nerr；当前 ${b.family} 的程序不带 HDR 开关。</div>`
+      : '';
+
+    const disabled = b.id === 'original';
+    const statusClass = b.statusKey === 'ready' ? '' : b.statusKey;
+    const hotkeyMarkup = b.hotkeys.length
+      ? `<div class="hotkey-row"><span class="hotkey-label">游戏内热键</span>${b.hotkeys.map(h => `<span class="keycap"><kbd>${h.key}</kbd><span>${h.label}</span></span>`).join('')}</div>`
+      : `<div class="hotkey-row muted">${b.id === 'original' ? '接入后标注热键' : '热键以包内说明为准'}</div>`;
+
+    panel.innerHTML = `
+      <div class="detail-head">
+        <div class="detail-top-line">
+          <span class="detail-label">当前选择</span>
+          <span class="detail-status ${statusClass}">${statusMarkup(b)}</span>
+        </div>
+        <div class="detail-title">
+          <span class="detail-mark ${b.smallBadge ? 'small-text' : ''}">${b.badge}</span>
+          <div>
+            <h2>${b.family}</h2>
+            <div class="detail-version">${b.version} · ${b.tag}</div>
+          </div>
+        </div>
+        ${b.updateAvailable ? `<div class="update-banner"><span>本地仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}</span><button id="updateBtn" type="button">更新到此版本</button></div>` : ''}
+        ${hotkeyMarkup}
+      </div>
+
+      <div class="meta-grid two">
+        <div class="meta-item"><span>精确版本</span><strong title="${b.build}">${b.build}</strong></div>
+        <div class="meta-item"><span>启动入口</span>
+          <div class="entry-picker ${b.entries.length ? '' : 'disabled'}" id="entryPicker">
+            <button class="entry-trigger" id="entryTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" ${b.entries.length ? '' : 'disabled'}>
+              <span id="entryLabel">${b.entries.length ? selectedEntry.label : '待接入'}</span>
+              <i class="entry-caret" aria-hidden="true"></i>
+            </button>
+            <div class="entry-menu" id="entryMenu" role="listbox" aria-label="启动入口">
+              ${b.entries.length
+                ? b.entries.map(e => `<button class="entry-option ${e.id === selectedEntry.id ? 'selected' : ''}" type="button" data-value="${e.id}" role="option">${e.label}</button>`).join('')
+                : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="launch-btn ${disabled ? 'disabled' : ''}" id="launchBtn" type="button" ${disabled ? 'aria-disabled="true"' : ''}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          <span>${disabled ? '待接入原仓库构建' : `启动 ${b.family}`}</span>
+        </button>
+        <button class="folder-btn" id="openDirBtn" type="button" title="打开版本目录" aria-label="打开版本目录">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/><path d="M3 9h18"/></svg>
+        </button>
+      </div>
+
+      <div class="tool-section">
+        <div class="section-label"><span>工具与补丁</span><span>${b.tools.length ? b.tools.length + ' 项可用' : '待接入'}</span></div>
+        ${toolRows}
+        ${swapNote}
+        ${hdrNote}
+      </div>
+    `;
+
+    $('#entryTrigger')?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const picker = $('#entryPicker');
+      if (!picker || picker.classList.contains('disabled')) return;
+      const open = !picker.classList.contains('open');
+      closeDropdowns();
+      picker.classList.toggle('open', open);
+      event.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    $('#entryMenu')?.addEventListener('click', (event) => {
+      const option = event.target.closest('.entry-option');
+      if (!option) return;
+      state.entries[b.id] = option.dataset.value;
+      closeDropdowns();
+      renderDetail();
+    });
+    $('#launchBtn')?.addEventListener('click', () => {
+      if (disabled) { showToast('原仓库入口还没接入；先在六家里选一个。'); return; }
+      if (!hostPost({cmd:'launch', layer:b.id, entry:selectedEntry.id})) {
+        showToast('请从 GTA6 启动器打开本页面。');
+      }
+    });
+    $('#openDirBtn')?.addEventListener('click', () => {
+      if (!hostPost({cmd:'open', layer:b.id})) {
+        showToast(`请从 GTA6 启动器打开 ${b.family} 的版本目录。`);
+      }
+    });
+    $('#updateBtn')?.addEventListener('click', () => {
+      if (!hostPost({cmd:'update', layer:b.id})) {
+        showToast('请从 GTA6 启动器执行更新。');
+      }
+    });
+    $$('[data-tool]', panel).forEach(el => {
+      el.addEventListener('click', () => installTool(el.dataset.tool));
+    });
+
+    $('#footerSelection').textContent = `${b.family} ${b.version}`;
+    $('#toolsCurrent').innerHTML = `当前：<strong>${b.family} ${b.version}</strong>`;
+    if (state.view === 'tools') renderToolsView();
+  }
+
+  function selectBuild(id){
+    state.selected = id;
+    renderBuildList();
+    renderDetail();
+  }
+
+  function renderToolsView(){
+    const current = getSelected();
+    $('#toolsCurrent').innerHTML = `当前：<strong>${current.family} ${current.version}</strong>`;
+
+    const grid = $('#toolGrid');
+    const manual = $('#manualGrid');
+    if (!grid || !manual) return;
+
+    const escTool = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const findTool = (name) => {
+      const n = String(name || '').toLowerCase();
+      if (n.includes('worldsmith')) return toolCatalog.worldsmith;
+      if (n.includes('l&d') || n.includes('l＆d')) return toolCatalog.swap;
+      if (n.includes('dlc')) return toolCatalog.dlc;
+      if (n.includes('hdr')) return toolCatalog.hdr;
+      return null;
+    };
+    const findManual = (name) => {
+      const n = String(name || '').toLowerCase();
+      if (n.includes('vicex')) return manualCatalog.vicex;
+      if (n.includes('cptn')) return manualCatalog.cptn;
+      if (n.includes('travers')) return manualCatalog.travers;
+      if (n.includes('gta6master')) return manualCatalog.gta6master;
+      if (n.includes('cheat') || n.includes('ce表') || n.includes('ce 表')) return manualCatalog.cheatengine;
+      return null;
+    };
+    const initials = (name) => {
+      const n = String(name || '').replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '');
+      return (n.slice(0, 2) || 'TO').toUpperCase();
+    };
+    const accentFor = (name) => {
+      const colors = ['#41e6ff','#ff4d9d','#5ce1a2','#ffd166','#b388ff','#ff9f6b'];
+      let h = 0;
+      for (let i = 0; i < String(name).length; i++) h = (h * 31 + String(name).charCodeAt(i)) >>> 0;
+      return colors[h % colors.length];
+    };
+
+    const local = Array.isArray(state.toolItems) ? state.toolItems : [];
+    const installItems = local.filter(t => String(t.group || '').startsWith('01'));
+    const manualItems = local.filter(t => !String(t.group || '').startsWith('01'));
+
+    const cardFor = (item, isManual) => {
+      const known = isManual ? findManual(item.name) : findTool(item.name);
+      const title = item.name || (known && known.name) || '未命名工具';
+      const badge = (known && known.badge) || initials(title);
+      const accent = (known && known.accent) || accentFor(title);
+      const knownKeyMatch = known ? (String(known.sub || '').match(/\bF(?:[1-9]|1[0-2])\b/ig) || []) : [];
+      const keyText = knownKeyMatch.length
+        ? Array.from(new Set(knownKeyMatch.map(k => k.toUpperCase()))).join(' / ')
+        : (item.keys ? String(item.keys) : '');
+      const summaryText = item.summary ? String(item.summary) : '';
+      const sub = summaryText
+        ? (keyText ? keyText + ' · ' : '') + summaryText
+        : ((known && known.sub) || `${item.group || '工具'}${item.entry ? ' · ' + String(item.entry).split(/[\\/]/).pop() : ''}`);
+      const desc = (known && known.desc) || summaryText || `从工具目录扫描到，共 ${Number(item.fileCount || 0)} 个文件。`;
+      let chips = '';
+      if (isManual) {
+        chips = '<span class="compat-chip">手动注入</span><span class="compat-chip">启动器只代开</span>';
+      } else if (known && known.compat) {
+        chips = known.compat.map(id => builds.find(b => b.id === id)).filter(Boolean)
+          .map(b => `<span class="compat-chip">${b.family}</span>`).join('') + '<span class="compat-chip">本地扫描</span>';
+      } else {
+        chips = `<span class="compat-chip">${current.family}</span><span class="compat-chip">本地扫描</span>`;
+      }
+      const button = isManual
+        ? (item.entry ? '打开工具' : '打开工具目录')
+        : '打开工具目录';
+      const note = isManual
+        ? '手动注入 · 启动器只代开 · 不自动装'
+        : `来自工具目录 · ${item.group || ''}`;
+      return `
+        <article class="tool-card" style="--accent:${accent}">
+          <div class="tool-card-head">
+            <span class="tool-badge">${escTool(badge)}</span>
+            <div>
+              <h3>${escTool(title)}</h3>
+              <div class="tool-sub">${escTool(sub)}</div>
+            </div>
+          </div>
+          <p>${escTool(desc)}</p>
+          <div class="compat-list">${chips}</div>
+          <footer>
+            <button class="tool-install" data-open-tool="${escTool(item.path || '')}" type="button">${button}</button>
+            <div class="tool-install-note">${escTool(note)}</div>
+          </footer>
+        </article>`;
+    };
+
+    if (!local.length) {
+      grid.innerHTML = Object.entries(toolCatalog).map(([id, t]) => {
+        const supported = t.compat.includes(current.id);
+        const disabled = !supported || current.id === 'original';
+        const on = t.kind === 'toggle' && !!state.hdr[current.id];
+        const compatNames = builds.filter(b => t.compat.includes(b.id)).map(b => b.family);
+        const action = current.id === 'original'
+          ? '原仓库待接入'
+          : supported
+            ? (t.kind === 'toggle' ? (on ? '关闭 HDR10' : '开启 HDR10') : '安装到当前选择')
+            : '当前包不兼容';
+        const note = t.kind === 'toggle'
+          ? '生成独立入口 · 不改原启动脚本'
+          : '不写进游戏本体 · 只改当前版本目录';
+        return `
+          <article class="tool-card" style="--accent:${t.accent}">
+            <div class="tool-card-head">
+              <span class="tool-badge">${t.badge}</span>
+              <div>
+                <h3>${t.name}</h3>
+                <div class="tool-sub">${t.sub}</div>
+              </div>
+            </div>
+            <p>${t.desc}</p>
+            <div class="compat-list">${compatNames.map(n => `<span class="compat-chip">${n}</span>`).join('')}</div>
+            <footer>
+              <button class="tool-install" data-install="${id}" type="button" ${disabled ? 'disabled' : ''}>
+                ${action}
+              </button>
+              <div class="tool-install-note">${note}</div>
+            </footer>
+          </article>`;
+      }).join('');
+
+      $$('[data-install]', grid).forEach(el => {
+        el.addEventListener('click', () => installTool(el.dataset.install));
+      });
+
+      manual.innerHTML = Object.entries(manualCatalog).map(([id, t]) => `
+        <article class="tool-card" style="--accent:${t.accent}">
+          <div class="tool-card-head">
+            <span class="tool-badge">${t.badge}</span>
+            <div>
+              <h3>${t.name}</h3>
+              <div class="tool-sub">${t.sub}</div>
+            </div>
+          </div>
+          <p>${t.desc}</p>
+          <div class="compat-list"><span class="compat-chip">手动打开</span><span class="compat-chip">不能自动注入</span></div>
+          <footer>
+            <button class="tool-install" data-manual="${id}" type="button">打开 ${t.name}</button>
+            <div class="tool-install-note">启动器只代开 · 不自动注入</div>
+          </footer>
+        </article>`).join('');
+
+      $$('[data-manual]', manual).forEach(el => {
+        el.addEventListener('click', () => {
+          const t = manualCatalog[el.dataset.manual];
+          showToast(`正式版只会打开 ${t.name}，不会替你点注入。`);
+        });
+      });
+      return;
+    }
+
+    grid.innerHTML = installItems.map(item => cardFor(item, false)).join('')
+      || '<div class="tool-empty">01-启动器可安装 里还没有识别到工具。</div>';
+    manual.innerHTML = manualItems.map(item => cardFor(item, true)).join('')
+      || '<div class="tool-empty">工具目录里还没有手动工具。</div>';
+
+    $$('[data-open-tool]').forEach(el => {
+      el.addEventListener('click', () => {
+        const path = el.dataset.openTool;
+        if (!path) { showToast('这个工具没有可打开的文件。'); return; }
+        if (!hostPost({cmd:'openPath', path:path})) showToast('请从 GTA6 启动器里打开工具。');
+      });
+    });
+  }
+
+  function installTool(id){
+    const t = toolCatalog[id];
+    const b = getSelected();
+    if (!t) return;
+    if (b.id === 'original') { showToast('原仓库入口还没接入，先在六家里选一个。'); return; }
+    if (!t.compat.includes(b.id)) { showToast(`${t.name} 不支持 ${b.family}，已阻止安装。`); return; }
+    if (t.kind === 'toggle') {
+      state.hdr[b.id] = !state.hdr[b.id];
+      showToast(`样板模式：已为 ${b.family} ${state.hdr[b.id] ? '开启' : '关闭'} HDR10 独立入口。`);
+      renderDetail();
+      if (state.view === 'tools') renderToolsView();
+      return;
+    }
+    showToast(`样板模式：正式版会把 ${t.name} 安装到 ${b.family} ${b.version}。`);
+  }
+
+  function renderVersions(){
+    const timeline = $('#versionTimeline');
+    timeline.innerHTML = builds.map(b => `
+      <div class="version-row" style="--accent:${b.accent}">
+        <div class="v-name"><i></i><span>${b.family}</span></div>
+        <div class="v-build">
+          <strong>${b.version}</strong>
+          <small>${b.build} · ${b.entries && b.entries.length ? b.entries.map(e => e.file).join(' / ') : '—'}${b.hotkeys.length ? ' · ' + b.hotkeys.map(h => h.key).join('/') : ''}</small>
+        </div>
+        <div class="v-status ${b.statusKey}">${statusMarkup(b)}</div>
+      </div>
+    `).join('');
+  }
+
+  function switchView(view){
+    state.view = view;
+    $$('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === view));
+    $$('.view').forEach(el => el.classList.toggle('active', el.id === `view-${view}`));
+    const content = $('.content');
+    if (content) content.scrollTop = 0;
+    if (view === 'tools') renderToolsView();
+    if (view === 'versions') renderVersions();
+  }
+
+  let toastTimer = null;
+  function showToast(message){
+    const toast = $('#toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+  }
+
+  function checkUpdates(button){
+    if (!button) return;
+    if (hostPost({cmd:'check'})) {
+      const old = button.textContent;
+      button.textContent = '检查中…';
+      button.classList.add('checking');
+      button.disabled = true;
+      setTimeout(() => {
+        button.textContent = old;
+        button.classList.remove('checking');
+        button.disabled = false;
+      }, 900);
+      return;
+    }
+    showToast('请从 GTA6 启动器检查本地仓库。');
+  }
+
+  // 导航
+  $$('.nav-item').forEach(el => {
+    el.addEventListener('click', () => switchView(el.dataset.view));
+  });
+
+  // 搜索
+  $('#searchInput').addEventListener('input', (e) => {
+    state.search = e.target.value;
+    renderBuildList();
+  });
+
+  // 顶栏检查启动器更新；侧栏检查本地兼容层包
+  $('#checkUpdate').addEventListener('click', () => {
+    if (launcherUpdate.available) {
+      if (!hostPost({cmd:'installLauncher'})) showToast('请从 GTA6 启动器里执行更新。');
+    } else {
+      if (!hostPost({cmd:'checkLauncher'})) showToast('请从 GTA6 启动器里检查更新。');
+    }
+  });
+  $('#sideCheck').addEventListener('click', (e) => checkUpdates(e.currentTarget));
+
+  // 重新扫描
+  $('#rescan').addEventListener('click', () => {
+    if (!hostPost({cmd:'rescan'})) {
+      showToast('请从 GTA6 启动器打开本页面。');
+    }
+  });
+
+  // 设置开关（仅演示）
+  $$('[data-toggle]').forEach(el => {
+    el.addEventListener('click', () => {
+      const on = el.classList.toggle('on');
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const label = el.closest('.setting-row')?.querySelector('strong')?.textContent || '设置';
+      showToast(`${label}：已${on ? '开启' : '关闭'}（样板演示）`);
+    });
+  });
+
+  // 无边框窗口拖动与窗口按钮
+  const topbarEl = document.querySelector('.topbar');
+  if (topbarEl) {
+    topbarEl.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) return;
+      if (event.target.closest('button, input, .win-controls')) return;
+      hostPost({cmd:'drag'});
+    });
+  }
+  $('#winMin')?.addEventListener('click', () => hostPost({cmd:'minimize'}));
+  $('#winMax')?.addEventListener('click', () => hostPost({cmd:'maximize'}));
+  $('#winClose')?.addEventListener('click', () => hostPost({cmd:'close'}));
+
+  // 鼠标拖边缩放：交给系统非客户区处理
+  $$('.resize-handle').forEach(el => {
+    el.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+      hostPost({cmd:'resizeStart', dir:el.dataset.resize});
+    });
+  });
+
+  $$('[data-pick]').forEach(el => {
+    el.addEventListener('click', () => {
+      if (!hostPost({cmd:'pickFolder', kind:el.dataset.pick})) {
+        showToast('请从 GTA6 启动器里选择目录。');
+      }
+    });
+  });
+
+  // 目录选择：点一下弹出系统选择文件夹
+  $$('[data-pick]').forEach(el => {
+    el.addEventListener('click', () => {
+      if (!hostPost({cmd:'pickFolder', kind:el.dataset.pick})) {
+        showToast('请从 GTA6 启动器里选择目录。');
+      }
+    });
+  });
+
+  // 检查频率：自定义下拉，选中后立即生效并写入本机配置
+  $('#intervalTrigger')?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const dropdown = $('#intervalDropdown');
+    if (!dropdown) return;
+    const open = !dropdown.classList.contains('open');
+    closeDropdowns();
+    dropdown.classList.toggle('open', open);
+    event.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  $('#intervalMenu')?.addEventListener('click', (event) => {
+    const option = event.target.closest('.dropdown-option');
+    if (!option) return;
+    const seconds = parseInt(option.dataset.value, 10);
+    setIntervalValue(option.dataset.value);
+    closeDropdowns();
+    if (!hostPost({cmd:'setInterval', seconds:seconds})) {
+      showToast('请从 GTA6 启动器里调整检查频率。');
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.dropdown, .entry-picker')) closeDropdowns();
+  });
+
+  // 窗口尺寸
+  $('#applySize')?.addEventListener('click', () => {
+    let w = parseInt($('#winW')?.value || '61', 10);
+    let h = parseInt($('#winH')?.value || '65', 10);
+    if (!Number.isFinite(w) || !Number.isFinite(h)) { showToast('窗口尺寸要填数字。'); return; }
+    w = Math.max(40, Math.min(100, w));
+    h = Math.max(40, Math.min(100, h));
+    if (!hostPost({cmd:'resize', w:w, h:h})) {
+      showToast('请从 GTA6 启动器调整窗口尺寸。');
+    }
+  });
+
+  // 启动背景
+  function applyLauncherBackground(dataUrl){
+    const bg = $('#customBg');
+    const art = document.querySelector('.bg-art');
+    if (!bg) return;
+    if (dataUrl) {
+      bg.style.backgroundImage = `url("${dataUrl}")`;
+      bg.classList.add('active');
+      if (art) art.style.display = 'none';
+    } else {
+      bg.style.backgroundImage = '';
+      bg.classList.remove('active');
+      if (art) art.style.display = '';
+    }
+  }
+
+  try {
+    const savedBg = localStorage.getItem('gta6.launcher.bg');
+    if (savedBg) applyLauncherBackground(savedBg);
+  } catch {}
+
+  $('#bgPick')?.addEventListener('click', () => $('#bgFile')?.click());
+  $('#bgFile')?.addEventListener('change', (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1920, maxH = 1080;
+        const scale = Math.min(1, maxW / img.width, maxH / img.height);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        let dataUrl = '';
+        try { dataUrl = canvas.toDataURL('image/jpeg', 0.86); }
+        catch { showToast('这张图读取不了，换一张试试。'); return; }
+        try { localStorage.setItem('gta6.launcher.bg', dataUrl); }
+        catch { showToast('图片太大，换一张小一点的。'); return; }
+        applyLauncherBackground(dataUrl);
+        showToast('启动背景已更换。');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  $('#bgReset')?.addEventListener('click', () => {
+    try { localStorage.removeItem('gta6.launcher.bg'); } catch {}
+    applyLauncherBackground(null);
+    showToast('已恢复默认背景。');
+  });
+
+  // 初始化
+  renderBuildList();
+  renderDetail();
+  renderVersions();
+  renderToolsView();
+  const resetContentScroll = () => {
+    const content = $('.content');
+    if (content) content.scrollTop = 0;
+  };
+  resetContentScroll();
+  window.addEventListener('load', resetContentScroll);
+  setTimeout(resetContentScroll, 120);
+  hostPost({cmd:'ready'});
+</script>
+</body>
+</html>
+

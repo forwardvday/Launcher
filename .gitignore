@@ -1,0 +1,8 @@
+dist/
+.vs/
+obj/
+bin/
+*.pdb
+*.user
+*.suo
+launcher-*.zip
