@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
@@ -156,15 +158,29 @@ namespace GTA6Launcher
         private readonly string dirsFile;
         private readonly string intervalFile;
         private readonly string langFile;
+        private readonly string settingsFile;
+        private readonly string backgroundFile;
+        private readonly string backgroundRoot;
         private readonly string repoRoot;
         private int pctW = 61;
         private int pctH = 65;
         private int intervalSeconds = 30;
         private string uiLang = "zh";
+        private const double DefaultBackgroundLuma = 0.10;
+        private bool closeToTray = true;
+        private bool restoreSize = true;
+        private bool hideConsole = true;
+        private bool desktopNotice = true;
+        private bool showVersion = true;
+        private bool minimizeAfterLaunch = false;
+        private bool redDot = true;
+        private string barTheme = "default";
+        private bool forceExit;
+        private bool backgroundHostReady;
         private FileSystemWatcher layersWatcher;
         private FileSystemWatcher toolsWatcher;
         private System.Windows.Forms.Timer watchDebounce;
-        private const string LauncherVersion = "1.2";
+        private const string LauncherVersion = "1.3";
         private const string LauncherManifestUrl = "https://raw.githubusercontent.com/forwardvday/Launcher/main/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
@@ -202,10 +218,15 @@ namespace GTA6Launcher
             dirsFile = Path.Combine(Boot.DataDir, "dirs.txt");
             intervalFile = Path.Combine(Boot.DataDir, "interval.txt");
             langFile = Path.Combine(Boot.DataDir, "lang.txt");
+            settingsFile = Path.Combine(Boot.DataDir, "settings.txt");
+            backgroundRoot = Path.Combine(Boot.DataDir, "assets");
+            backgroundFile = Path.Combine(backgroundRoot, "background.jpg");
             repoRoot = @"D:\下载\源码仓库";
+            json.MaxJsonLength = int.MaxValue;
             LoadDirs();
             LoadInterval();
             LoadLang();
+            LoadSettings();
 
             Text = uiLang == "en" ? "GTA6 Launcher" : "GTA6 启动器";
             BackColor = Color.FromArgb(7, 7, 12);
@@ -236,8 +257,16 @@ namespace GTA6Launcher
                 SaveWindowSize();
                 SendWindowSize();
             };
-            FormClosing += delegate
+            FormClosing += delegate(object sender, FormClosingEventArgs e)
             {
+                if (closeToTray && !forceExit
+                    && e.CloseReason != CloseReason.WindowsShutDown
+                    && e.CloseReason != CloseReason.TaskManagerClosing)
+                {
+                    e.Cancel = true;
+                    HideToTray();
+                    return;
+                }
                 SaveWindowSize();
                 try { if (updateTimer != null) updateTimer.Stop(); } catch { }
                 StopWatchers();
@@ -281,7 +310,7 @@ namespace GTA6Launcher
             pctW = 61;
             pctH = 65;
 
-            bool hasPercent = false;
+            // size.txt 保存默认窗口比例；window.txt 保存上次退出时的实际大小。
             try
             {
                 if (File.Exists(sizeFile))
@@ -292,7 +321,6 @@ namespace GTA6Launcher
                     {
                         pctW = Math.Max(40, Math.Min(100, w));
                         pctH = Math.Max(40, Math.Min(100, h));
-                        hasPercent = true;
                     }
                 }
             }
@@ -301,7 +329,7 @@ namespace GTA6Launcher
             Width = Math.Max(980, (int)(wa.Width * pctW / 100.0));
             Height = Math.Max(620, (int)(wa.Height * pctH / 100.0));
 
-            if (!hasPercent)
+            if (restoreSize)
             {
                 try
                 {
@@ -332,7 +360,6 @@ namespace GTA6Launcher
             {
                 Directory.CreateDirectory(Boot.DataDir);
                 File.WriteAllText(windowFile, Width + "x" + Height, Encoding.UTF8);
-                File.WriteAllText(sizeFile, pctW + "x" + pctH, Encoding.UTF8);
             }
             catch { }
         }
@@ -443,6 +470,233 @@ namespace GTA6Launcher
             catch { }
         }
 
+        private void LoadSettings()
+        {
+            try
+            {
+                if (!File.Exists(settingsFile)) return;
+                foreach (string line in File.ReadAllLines(settingsFile, Encoding.UTF8))
+                {
+                    int i = line.IndexOf('=');
+                    if (i <= 0) continue;
+                    string key = line.Substring(0, i).Trim().ToLowerInvariant();
+                    string raw = line.Substring(i + 1).Trim();
+                    bool on = raw == "1";
+                    if (key == "closetotray") closeToTray = on;
+                    else if (key == "restoresize") restoreSize = on;
+                    else if (key == "hideconsole") hideConsole = on;
+                    else if (key == "desktopnotice") desktopNotice = on;
+                    else if (key == "showversion") showVersion = on;
+                    else if (key == "minimizeafterlaunch") minimizeAfterLaunch = on;
+                    else if (key == "reddot") redDot = on;
+                    else if (key == "bartheme" && (raw == "default" || raw == "blue" || raw == "wine")) barTheme = raw;
+                }
+            }
+            catch { }
+        }
+
+        private void SaveSettings()
+        {
+            try
+            {
+                Directory.CreateDirectory(Boot.DataDir);
+                File.WriteAllText(settingsFile,
+                    "closeToTray=" + (closeToTray ? "1" : "0") + "\r\n" +
+                    "restoreSize=" + (restoreSize ? "1" : "0") + "\r\n" +
+                    "hideConsole=" + (hideConsole ? "1" : "0") + "\r\n" +
+                    "desktopNotice=" + (desktopNotice ? "1" : "0") + "\r\n" +
+                    "showVersion=" + (showVersion ? "1" : "0") + "\r\n" +
+                    "minimizeAfterLaunch=" + (minimizeAfterLaunch ? "1" : "0") + "\r\n" +
+                    "redDot=" + (redDot ? "1" : "0") + "\r\n" +
+                    "barTheme=" + barTheme + "\r\n",
+                    Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private void SendSettings()
+        {
+            if (!webReady) return;
+            try
+            {
+                Dictionary<string, object> msg = new Dictionary<string, object>();
+                msg["cmd"] = "settings";
+                msg["closeToTray"] = closeToTray;
+                msg["restoreSize"] = restoreSize;
+                msg["hideConsole"] = hideConsole;
+                msg["desktopNotice"] = desktopNotice;
+                msg["showVersion"] = showVersion;
+                msg["minimizeAfterLaunch"] = minimizeAfterLaunch;
+                msg["redDot"] = redDot;
+                msg["barTheme"] = barTheme;
+                web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
+            }
+            catch { }
+        }
+
+        private void SetSetting(string key, bool on)
+        {
+            switch ((key ?? "").ToLowerInvariant())
+            {
+                case "closetotray": closeToTray = on; break;
+                case "restoresize": restoreSize = on; break;
+                case "hideconsole": hideConsole = on; break;
+                case "desktopnotice": desktopNotice = on; break;
+                case "showversion": showVersion = on; break;
+                case "minimizeafterlaunch": minimizeAfterLaunch = on; break;
+                case "reddot": redDot = on; break;
+                default: return;
+            }
+            SaveSettings();
+            SendSettings();
+        }
+
+        private void SetTheme(string name)
+        {
+            string next = (name ?? "").Trim().ToLowerInvariant();
+            if (next != "default" && next != "blue" && next != "wine") return;
+            barTheme = next;
+            SaveSettings();
+            SendSettings();
+        }
+
+        private static double ComputeBackgroundLuma(string path)
+        {
+            try
+            {
+                using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (Image source = Image.FromStream(fs))
+                using (Bitmap sample = new Bitmap(64, 64))
+                {
+                    using (Graphics g = Graphics.FromImage(sample))
+                    {
+                        g.CompositingMode = CompositingMode.SourceCopy;
+                        g.InterpolationMode = InterpolationMode.HighQualityBilinear;
+                        g.DrawImage(source, 0, 0, 64, 64);
+                    }
+                    double sum = 0;
+                    for (int y = 0; y < 64; y++)
+                    {
+                        for (int x = 0; x < 64; x++)
+                        {
+                            Color c = sample.GetPixel(x, y);
+                            sum += (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+                        }
+                    }
+                    return sum / (64.0 * 64.0);
+                }
+            }
+            catch { return DefaultBackgroundLuma; }
+        }
+
+        private void SendBackground(string reason)
+        {
+            if (!webReady) return;
+            try
+            {
+                Dictionary<string, object> msg = new Dictionary<string, object>();
+                msg["cmd"] = "background";
+                msg["reason"] = reason ?? "";
+                string url = "";
+                double luma = DefaultBackgroundLuma;
+                if (File.Exists(backgroundFile))
+                {
+                    luma = ComputeBackgroundLuma(backgroundFile);
+                    if (backgroundHostReady)
+                    {
+                        url = "https://gta6.local/background.jpg?v=" +
+                            File.GetLastWriteTimeUtc(backgroundFile).Ticks;
+                    }
+                    else
+                    {
+                        byte[] bytes = File.ReadAllBytes(backgroundFile);
+                        url = "data:image/jpeg;base64," + Convert.ToBase64String(bytes);
+                    }
+                }
+                msg["url"] = url;
+                msg["luma"] = luma;
+                web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
+            }
+            catch (Exception ex)
+            {
+                Boot.Trace("send background fail " + ex);
+            }
+        }
+
+        private void PickBackground()
+        {
+            try
+            {
+                using (OpenFileDialog dialog = new OpenFileDialog())
+                {
+                    dialog.Title = uiLang == "en" ? "Choose a launch background" : "选择启动背景";
+                    dialog.Filter = uiLang == "en"
+                        ? "Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|All files|*.*"
+                        : "图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|所有文件|*.*";
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    SaveBackgroundImage(dialog.FileName);
+                }
+            }
+            catch (Exception ex)
+            {
+                Boot.Trace("pick background fail " + ex);
+                Toast(uiLang == "en"
+                    ? "This image cannot be read. Try another one."
+                    : "这张图读取不了，换一张试试。");
+            }
+        }
+
+        private void SaveBackgroundImage(string source)
+        {
+            const int maxW = 1920;
+            const int maxH = 1080;
+            Directory.CreateDirectory(backgroundRoot);
+            using (Image sourceImage = Image.FromFile(source))
+            {
+                double scale = Math.Min(1.0, Math.Min(
+                    (double)maxW / sourceImage.Width,
+                    (double)maxH / sourceImage.Height));
+                int width = Math.Max(1, (int)Math.Round(sourceImage.Width * scale));
+                int height = Math.Max(1, (int)Math.Round(sourceImage.Height * scale));
+                using (Bitmap bitmap = new Bitmap(width, height))
+                {
+                    using (Graphics graphics = Graphics.FromImage(bitmap))
+                    {
+                        graphics.CompositingMode = CompositingMode.SourceCopy;
+                        graphics.CompositingQuality = CompositingQuality.HighQuality;
+                        graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        graphics.SmoothingMode = SmoothingMode.HighQuality;
+                        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        graphics.Clear(Color.FromArgb(7, 7, 12));
+                        graphics.DrawImage(sourceImage, 0, 0, width, height);
+                    }
+                    bitmap.Save(backgroundFile, ImageFormat.Jpeg);
+                }
+            }
+            SendBackground("pick");
+        }
+
+        private void ResetBackground()
+        {
+            try
+            {
+                if (File.Exists(backgroundFile))
+                {
+                    FileSystem.DeleteFile(backgroundFile,
+                        UIOption.OnlyErrorDialogs,
+                        RecycleOption.SendToRecycleBin);
+                }
+                SendBackground("reset");
+            }
+            catch (Exception ex)
+            {
+                Boot.Trace("reset background fail " + ex);
+                Toast(uiLang == "en"
+                    ? "Could not reset the background. Close any app using it and retry."
+                    : "恢复默认背景失败，请关闭占用这张图片的程序后重试。");
+            }
+        }
+
         private void SendPaths()
         {
             if (!webReady) return;
@@ -468,6 +722,12 @@ namespace GTA6Launcher
             Height = Math.Max(620, (int)(wa.Height * pctH / 100.0));
             Left = wa.Left + (wa.Width - Width) / 2;
             Top = wa.Top + (wa.Height - Height) / 2;
+            try
+            {
+                Directory.CreateDirectory(Boot.DataDir);
+                File.WriteAllText(sizeFile, pctW + "x" + pctH, Encoding.UTF8);
+            }
+            catch { }
             SaveWindowSize();
             SendWindowSize();
         }
@@ -533,6 +793,20 @@ namespace GTA6Launcher
                 core.Settings.AreDefaultContextMenusEnabled = false;
                 core.Settings.IsZoomControlEnabled = false;
                 core.Settings.IsSwipeNavigationEnabled = false;
+                try
+                {
+                    Directory.CreateDirectory(backgroundRoot);
+                    core.SetVirtualHostNameToFolderMapping(
+                        "gta6.local",
+                        backgroundRoot,
+                        CoreWebView2HostResourceAccessKind.Allow);
+                    backgroundHostReady = true;
+                }
+                catch (Exception bgEx)
+                {
+                    backgroundHostReady = false;
+                    Boot.Trace("background host mapping fail " + bgEx);
+                }
                 core.WebMessageReceived += OnWebMessage;
                 core.NavigationCompleted += OnNavigationCompleted;
                 core.NavigateToString(ReadResource("res.ui.index.html"));
@@ -551,7 +825,7 @@ namespace GTA6Launcher
             if (!e.IsSuccess) { Boot.Trace("nav fail " + e.WebErrorStatus); return; }
             webReady = true;
             Boot.Trace("nav done");
-            Task.Delay(120).ContinueWith(delegate { try { BeginInvoke(new Action(delegate { SendLayers(null); SendWindowSize(); SendPaths(); SendLauncherVersion(); })); } catch { } });
+            Task.Delay(120).ContinueWith(delegate { try { BeginInvoke(new Action(delegate { SendLayers(null); SendWindowSize(); SendPaths(); SendSettings(); SendLauncherVersion(); SendBackground("init"); })); } catch { } });
             Task.Delay(1200).ContinueWith(delegate { try { BeginInvoke(new Action(delegate { CheckLauncherUpdate(false); })); } catch { } });
         }
 
@@ -563,7 +837,13 @@ namespace GTA6Launcher
                 Dictionary<string, object> msg = json.Deserialize<Dictionary<string, object>>(raw);
                 if (msg == null) return;
                 string cmd = msg.ContainsKey("cmd") ? Convert.ToString(msg["cmd"]) : "";
-                if (cmd == "ready") { SendLayers(null); return; }
+                if (cmd == "ready")
+                {
+                    SendLayers(null);
+                    SendSettings();
+                    SendBackground("init");
+                    return;
+                }
                 if (cmd == "rescan")
                 {
                     SendLayers("已重新扫描 " + LayerRootName() + " 目录");
@@ -594,6 +874,20 @@ namespace GTA6Launcher
                 if (cmd == "pickFolder")
                 {
                     PickFolder(msg.ContainsKey("kind") ? Convert.ToString(msg["kind"]) : "");
+                    return;
+                }
+                if (cmd == "pickBackground") { PickBackground(); return; }
+                if (cmd == "resetBackground") { ResetBackground(); return; }
+                if (cmd == "setSetting")
+                {
+                    string key = msg.ContainsKey("key") ? Convert.ToString(msg["key"]) : "";
+                    bool on = msg.ContainsKey("value") && Convert.ToBoolean(msg["value"]);
+                    SetSetting(key, on);
+                    return;
+                }
+                if (cmd == "setTheme")
+                {
+                    SetTheme(msg.ContainsKey("value") ? Convert.ToString(msg["value"]) : "");
                     return;
                 }
                 if (cmd == "setInterval")
@@ -1002,7 +1296,7 @@ namespace GTA6Launcher
                 msg["available"] = launcherUpdateAvailable;
                 msg["notes"] = launcherLatestNotes;
                 msg["message"] = message;
-                msg["toast"] = notify;
+                msg["toast"] = notify && desktopNotice;
                 web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
             }
             catch { }
@@ -1263,6 +1557,7 @@ namespace GTA6Launcher
                 psi.CreateNoWindow = true;
                 Process.Start(psi);
                 Toast("启动器更新已下载，正在重启安装…");
+                forceExit = true;
                 Close();
             }
             catch (Exception ex)
@@ -1973,10 +2268,12 @@ namespace GTA6Launcher
                 if (!File.Exists(script)) { Toast("这个层没有可用的 bin\\launch.ps1。"); return; }
                 ProcessStartInfo ps = new ProcessStartInfo("powershell.exe");
                 ps.WorkingDirectory = gameRoot;
-                ps.UseShellExecute = false;
-                ps.CreateNoWindow = true;
-                ps.WindowStyle = ProcessWindowStyle.Hidden;
-                ps.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\"" +
+                ps.UseShellExecute = !hideConsole;
+                ps.CreateNoWindow = hideConsole;
+                ps.WindowStyle = hideConsole ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
+                ps.Arguments = "-NoProfile -ExecutionPolicy Bypass" +
+                    (hideConsole ? " -WindowStyle Hidden" : "") +
+                    " -File \"" + script + "\"" +
                     (seriesS ? " -SeriesS" : "");
                 Process.Start(ps);
                 AfterLaunch(minimizeAfterLaunch);
@@ -2001,13 +2298,20 @@ namespace GTA6Launcher
             string cmd = Path.Combine(dir, "play.cmd");
             ProcessStartInfo psi = new ProcessStartInfo("cmd.exe");
             psi.WorkingDirectory = dir;
-            psi.UseShellExecute = true;
+            psi.UseShellExecute = !hideConsole;
+            psi.CreateNoWindow = hideConsole;
+            psi.WindowStyle = hideConsole ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
             psi.Arguments = "/c \"\"" + cmd + "\"\"";
             Process.Start(psi);
         }
 
         private void StartHiddenConsole(string exe, string workDir)
         {
+            if (!hideConsole)
+            {
+                StartVisible(exe, workDir);
+                return;
+            }
             ProcessStartInfo psi = new ProcessStartInfo(exe);
             psi.WorkingDirectory = workDir;
             psi.UseShellExecute = false;
@@ -2322,6 +2626,7 @@ namespace GTA6Launcher
 
         private void CloseFromTray()
         {
+            forceExit = true;
             try
             {
                 if (trayIcon != null)

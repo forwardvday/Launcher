@@ -20,6 +20,9 @@
     --amber:#ffc857;
     --purple:#b388ff;
     --shadow:0 24px 80px rgba(0,0,0,.55);
+    --surface-alpha:.045;
+    --surface-border:.04;
+    --version-alpha:.08;
   }
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
@@ -223,7 +226,9 @@
   .search{
     height:34px;display:flex;align-items:center;gap:7px;
     padding:0 9px;border:1px solid var(--line);border-radius:9px;
-    background:rgba(255,255,255,.035);
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012)),
+      rgba(9,9,15,var(--surface-alpha));
   }
   .search svg{width:13px;height:13px;stroke:var(--dim);fill:none;stroke-width:1.8;stroke-linecap:round}
   .search input{
@@ -231,28 +236,33 @@
     color:var(--ink);font-size:10.5px;
   }
   .search input::placeholder{color:var(--dim)}
-  .search:focus-within{border-color:rgba(65,230,255,.35);background:rgba(65,230,255,.035)}
+  .search:focus-within{border-color:rgba(65,230,255,.35);background:linear-gradient(180deg,rgba(65,230,255,.045),rgba(65,230,255,.015)),rgba(9,9,15,var(--surface-alpha))}
   .icon-btn{
     height:34px;padding:0 10px;border-radius:9px;
-    border:1px solid var(--line);background:rgba(255,255,255,.035);
+    border:1px solid var(--line);
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012)),
+      rgba(9,9,15,var(--surface-alpha));
     color:#cfcfda;font-size:10.5px;cursor:pointer;transition:.18s;
   }
-  .icon-btn:hover{background:rgba(255,255,255,.08);border-color:var(--line-strong)}
+  .icon-btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.025)),rgba(9,9,15,var(--surface-alpha));border-color:var(--line-strong)}
   .launcher-grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
   .build-list{display:grid;gap:8px;max-height:640px;overflow:auto;padding-right:3px;overscroll-behavior:contain}
   .build-row{
     position:relative;width:100%;display:flex;align-items:center;gap:11px;
     padding:10px 12px;border-radius:13px;border:1px solid rgba(255,255,255,.065);
-    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018)),
+      rgba(9,9,15,var(--surface-alpha));
     text-align:left;cursor:pointer;overflow:hidden;transition:.18s;
   }
   .build-row::before{
     content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;
     background:var(--accent);opacity:0;transition:.18s;
   }
-  .build-row:hover{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03));border-color:rgba(255,255,255,.13);transform:translateX(1px)}
+  .build-row:hover{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03)),rgba(9,9,15,var(--surface-alpha));border-color:rgba(255,255,255,.13);transform:translateX(1px)}
   .build-row.active{
-    background:linear-gradient(90deg,rgba(255,255,255,.085),rgba(255,255,255,.025));
+    background:linear-gradient(90deg,rgba(255,255,255,.085),rgba(255,255,255,.025)),rgba(9,9,15,var(--surface-alpha));
     border-color:rgba(255,255,255,.18);
     box-shadow:0 8px 24px rgba(0,0,0,.16);
   }
@@ -479,7 +489,9 @@
   .notice-card{
     margin-top:13px;padding:11px 12px;border-radius:11px;
     border:1px dashed rgba(255,255,255,.12);
-    background:rgba(255,255,255,.025);
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,.01)),
+      rgba(9,9,15,var(--version-alpha));
     font-size:10px;line-height:1.65;color:var(--muted);
   }
   .notice-card strong{color:#dddde8;font-weight:550}
@@ -487,9 +499,11 @@
   .version-row{
     display:grid;grid-template-columns:150px minmax(0,1fr) 108px;align-items:center;gap:12px;
     padding:11px 13px;border-radius:11px;border:1px solid var(--line);
-    background:rgba(255,255,255,.035);
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012)),
+      rgba(9,9,15,var(--version-alpha));
   }
-  .version-row:hover{background:rgba(255,255,255,.055)}
+  .version-row:hover{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(9,9,15,var(--version-alpha))}
   .v-name{display:flex;align-items:center;gap:7px;min-width:0;font-size:11.5px;font-weight:600}
   .v-name i{width:3px;height:20px;border-radius:2px;background:var(--accent);flex-shrink:0}
   .v-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -549,6 +563,25 @@
   }
   .size-editor button:hover,.bg-actions button:hover{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.20)}
   .bg-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+  .bar-theme-picker{display:flex;align-items:center;gap:7px;flex-shrink:0}
+  .bar-swatch{
+    position:relative;width:25px;height:25px;padding:0;border-radius:8px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.16);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 7px rgba(0,0,0,.18);
+    transition:transform .16s,box-shadow .16s,border-color .16s;
+  }
+  .bar-swatch:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.34)}
+  .bar-swatch.active{
+    border-color:rgba(65,230,255,.75);
+    box-shadow:0 0 0 2px rgba(65,230,255,.28),inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .bar-swatch.active::after{
+    content:"✓";position:absolute;inset:0;display:grid;place-items:center;
+    color:#fff;font-size:11px;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.55);
+  }
+  .bar-swatch[data-bar-theme="default"]{background:rgba(33,33,46,.92)}
+  .bar-swatch[data-bar-theme="blue"]{background:rgba(24,38,63,.92)}
+  .bar-swatch[data-bar-theme="wine"]{background:rgba(58,31,42,.92)}
   .custom-bg{
     position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;
     background-position:center;background-size:cover;background-repeat:no-repeat;transition:opacity .25s;
@@ -887,7 +920,7 @@
         <span class="status-pill" id="monitorPill"><i class="pulse"></i>监控运行中</span>
       </div>
       <div class="top-actions">
-        <span class="version-chip" id="launcherVersion">v1.2</span>
+        <span class="version-chip" id="launcherVersion">v1.3</span>
         <button class="top-btn" id="checkUpdate">检查更新</button>
         <div class="win-controls" aria-label="窗口控制">
           <button id="winMin" type="button" title="最小化" aria-label="最小化">
@@ -1011,7 +1044,7 @@
               <h3>启动行为</h3>
               <div class="setting-row">
                 <div class="setting-copy"><strong>隐藏 CMD / PowerShell 窗口</strong><small>只保留启动器和游戏窗口，日志写文件</small></div>
-                <button class="switch on" data-toggle aria-pressed="true" aria-label="隐藏 CMD 窗口"></button>
+                <button class="switch on" id="hideConsoleSwitch" type="button" aria-pressed="true" aria-label="隐藏 CMD 窗口"></button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>启动后最小化启动器</strong><small>游戏起来后收进托盘，不抢焦点</small></div>
@@ -1019,7 +1052,7 @@
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>关闭时最小化到托盘</strong><small>点关闭不退出，继续后台监控更新</small></div>
-                <button class="switch on" data-toggle aria-pressed="true" aria-label="关闭时最小化到托盘"></button>
+                <button class="switch on" id="closeToTraySwitch" type="button" aria-pressed="true" aria-label="关闭时最小化到托盘"></button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>界面语言</strong><small>切换中文 / English</small></div>
@@ -1044,19 +1077,22 @@
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>退出后尺寸</strong><small>按上次退出时的窗口大小还原</small></div>
-                <span class="value-pill">已开启</span>
+                <button class="switch on" id="restoreSizeSwitch" type="button" aria-pressed="true" aria-label="退出后尺寸"></button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>启动背景</strong><small>选一张本地图片作为启动器背景</small></div>
                 <div class="bg-actions">
-                  <input id="bgFile" type="file" accept="image/*" hidden>
                   <button id="bgPick" type="button">更换</button>
                   <button id="bgReset" type="button">默认</button>
                 </div>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>顶栏 / 左栏 / 底栏</strong><small>统一深色玻璃样式</small></div>
-                <span class="value-pill">#21212E · 80%</span>
+                <div class="setting-copy"><strong>顶栏 / 左栏 / 底栏</strong><small>三种配色，默认深灰玻璃</small></div>
+                <div class="bar-theme-picker" role="group" aria-label="栏位配色">
+                  <button class="bar-swatch active" type="button" data-bar-theme="default" title="默认" aria-label="默认"></button>
+                  <button class="bar-swatch" type="button" data-bar-theme="blue" title="深蓝" aria-label="深蓝"></button>
+                  <button class="bar-swatch" type="button" data-bar-theme="wine" title="酒红" aria-label="酒红"></button>
+                </div>
               </div>
             </div>
 
@@ -1064,11 +1100,11 @@
               <h3>更新与通知</h3>
               <div class="setting-row">
                 <div class="setting-copy"><strong>桌面更新提醒</strong><small>发现新版本时弹一次气泡，不刷屏</small></div>
-                <button class="switch on" data-toggle aria-pressed="true" aria-label="桌面更新提醒"></button>
+                <button class="switch on" id="desktopNoticeSwitch" type="button" aria-pressed="true" aria-label="桌面更新提醒"></button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>启动器红点</strong><small>有更新时在对应构建上显示标记</small></div>
-                <button class="switch on" data-toggle aria-pressed="true" aria-label="启动器红点"></button>
+                <button class="switch on" id="redDotSwitch" type="button" aria-pressed="true" aria-label="启动器红点"></button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>检查更新频率</strong><small>后台监控 Release 与构建源</small></div>
@@ -1256,18 +1292,61 @@
     }
   };
 
-  let savedShowVersion = true;
-  try { savedShowVersion = localStorage.getItem('gta6.launcher.showVersion') !== '0'; } catch (e) { }
-  let savedMinimizeAfterLaunch = false;
-  try { savedMinimizeAfterLaunch = localStorage.getItem('gta6.launcher.minimizeAfterLaunch') === '1'; } catch (e) { }
+  function readBoolPref(key, fallback){
+    try {
+      const value = localStorage.getItem(key);
+      return value == null ? fallback : value === '1';
+    } catch (e) { return fallback; }
+  }
+  let savedShowVersion = readBoolPref('gta6.launcher.showVersion', true);
+  let savedMinimizeAfterLaunch = readBoolPref('gta6.launcher.minimizeAfterLaunch', false);
+  let savedBarTheme = 'default';
+  try { savedBarTheme = localStorage.getItem('gta6.launcher.barTheme') || 'default'; } catch (e) { }
+  if (!/^(default|blue|wine)$/.test(savedBarTheme)) savedBarTheme = 'default';
+  let savedRedDot = readBoolPref('gta6.launcher.redDot', true);
+  let savedHideConsole = readBoolPref('gta6.launcher.hideConsole', true);
+  let savedCloseToTray = readBoolPref('gta6.launcher.closeToTray', true);
+  let savedDesktopNotice = readBoolPref('gta6.launcher.desktopNotice', true);
+  let savedRestoreSize = readBoolPref('gta6.launcher.restoreSize', true);
   let translationCache = {};
   try { translationCache = JSON.parse(localStorage.getItem('gta6.launcher.translations') || '{}') || {}; } catch (e) { translationCache = {}; }
   const translationPending = {};
   const translationFailed = {};
   function translationKey(text, target){ return String(target || 'zh') + '|' + String(text || ''); }
-  const state = { selected:'', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[], layerRoot:'', toolRoot:'', interval:30, showVersion:savedShowVersion, minimizeAfterLaunch:savedMinimizeAfterLaunch };
+  const state = {
+    selected:'', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[], layerRoot:'', toolRoot:'',
+    interval:30, showVersion:savedShowVersion, minimizeAfterLaunch:savedMinimizeAfterLaunch,
+    barTheme:savedBarTheme, redDot:savedRedDot, hideConsole:savedHideConsole,
+    closeToTray:savedCloseToTray, desktopNotice:savedDesktopNotice, restoreSize:savedRestoreSize
+  };
   const $ = (sel, root=document) => root.querySelector(sel);
   const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  const BAR_THEMES = {
+    default: { color:'rgba(33,33,46,.8)', label:'默认', labelEn:'Default' },
+    blue: { color:'rgba(24,38,63,.8)', label:'深蓝', labelEn:'Deep blue' },
+    wine: { color:'rgba(58,31,42,.8)', label:'酒红', labelEn:'Wine red' }
+  };
+  function applyBarTheme(name, persist){
+    const key = BAR_THEMES[name] ? name : 'default';
+    state.barTheme = key;
+    document.documentElement.style.setProperty('--bar', BAR_THEMES[key].color);
+    $$('.bar-swatch').forEach(swatch => {
+      const active = swatch.dataset.barTheme === key;
+      swatch.classList.toggle('active', active);
+      swatch.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (persist) {
+      try { localStorage.setItem('gta6.launcher.barTheme', key); } catch (e) { }
+    }
+  }
+  applyBarTheme(state.barTheme, false);
+  $$('.bar-swatch').forEach(swatch => {
+    swatch.addEventListener('click', () => {
+      applyBarTheme(swatch.dataset.barTheme, true);
+      hostPost({cmd:'setTheme', value:swatch.dataset.barTheme});
+    });
+  });
 
   function isEn(){ return i18nLang === 'en'; }
   function L(zh, en){ return isEn() ? en : zh; }
@@ -1408,7 +1487,7 @@
     if (updateSub) updateSub.textContent = updates.length
       ? updates.map(b => `${buildTitle(b)} ${b.latestVersion}`).join(' · ')
       : L(`${builds.length} 个构建已同步`, `${builds.length} builds synced`);
-    if (updateDot) updateDot.className = 'dot ' + (updates.length ? 'test' : 'ready');
+    if (updateDot) updateDot.className = 'dot ' + (updates.length ? (state.redDot ? 'test' : 'off') : 'ready');
   }
 
   function renderMonitorStatus(){
@@ -1463,10 +1542,40 @@
     if (fs) fs.textContent = `默认窗口 ${w}% × ${h}%`;
   };
 
+  function paintSwitch(id, on){
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle('on', !!on);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  window.applySettings = function(data){
+    data = data || {};
+    if (typeof data.hideConsole === 'boolean') state.hideConsole = data.hideConsole;
+    if (typeof data.closeToTray === 'boolean') state.closeToTray = data.closeToTray;
+    if (typeof data.desktopNotice === 'boolean') state.desktopNotice = data.desktopNotice;
+    if (typeof data.restoreSize === 'boolean') state.restoreSize = data.restoreSize;
+    if (typeof data.showVersion === 'boolean') state.showVersion = data.showVersion;
+    if (typeof data.minimizeAfterLaunch === 'boolean') state.minimizeAfterLaunch = data.minimizeAfterLaunch;
+    if (typeof data.redDot === 'boolean') state.redDot = data.redDot;
+    if (typeof data.barTheme === 'string') applyBarTheme(data.barTheme, false);
+    paintSwitch('hideConsoleSwitch', state.hideConsole);
+    paintSwitch('closeToTraySwitch', state.closeToTray);
+    paintSwitch('desktopNoticeSwitch', state.desktopNotice);
+    paintSwitch('restoreSizeSwitch', state.restoreSize);
+    paintSwitch('redDotSwitch', state.redDot);
+    paintSwitch('minimizeAfterLaunch', state.minimizeAfterLaunch);
+    paintShowVersion();
+    renderUpdateStatus();
+    renderBuildList();
+    renderDetail();
+    renderVersions();
+  };
+
   let launcherUpdate = { available:false, latest:'' };
   window.setLauncherVersion = function(version){
     const chip = $('#launcherVersion');
-    if (chip) chip.textContent = 'v' + String(version || '1.2');
+    if (chip) chip.textContent = 'v' + String(version || '1.3');
   };
   window.setLauncherUpdate = function(data){
     data = data || {};
@@ -1499,7 +1608,7 @@
       btn.classList.remove('checking', 'has-update');
       if (chip) chip.classList.remove('has-update');
     }
-    if (data.toast && data.message) showToast(data.message);
+    if (data.toast && data.message && state.desktopNotice) showToast(data.message);
   };
 
   const intervalLabels = {
@@ -1575,6 +1684,8 @@
         if (state.view === 'tools') renderToolsView();
       }
       if (data.cmd === 'windowSize') window.setWindowSize(data.w, data.h);
+      if (data.cmd === 'settings') window.applySettings(data);
+      if (data.cmd === 'background') handleBackgroundMessage(data);
       if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval, data.lang);
       if (data.cmd === 'launcherVersion') window.setLauncherVersion(data.version);
       if (data.cmd === 'launcherUpdate') window.setLauncherUpdate(data);
@@ -1647,7 +1758,7 @@
             ${versionChip}
           </span>
         </span>
-        <span class="build-meta">${b.updateAvailable ? `<span class="update-chip">${escHtml(L('新版 ', 'New '))}${escHtml(b.latestVersion)}</span>` : ''}${statusMarkup(b)}</span>
+        <span class="build-meta">${b.updateAvailable && state.redDot ? `<span class="update-chip">${escHtml(L('新版 ', 'New '))}${escHtml(b.latestVersion)}</span>` : ''}${statusMarkup(b)}</span>
         <span class="chev">›</span>
       </button>
     `;
@@ -1869,7 +1980,7 @@
       } else {
         chips = `<span class="compat-chip">${escTool(current ? current.family : L('未选择', 'None'))}</span><span class="compat-chip">${escTool(L('本地扫描', 'Local scan'))}</span>`;
       }
-      if (item.updateAvailable) {
+      if (item.updateAvailable && state.redDot) {
         chips += `<span class="update-chip">${escTool(L('新版 ', 'New ') + (item.latestVersion || ''))}</span>`;
       }
       const button = isManual
@@ -2028,21 +2139,32 @@
     }
   });
 
-  // 设置开关（启动后最小化已接入，其他仍为演示）
-  $$('[data-toggle]').forEach(el => {
+  // 设置开关：除界面语言、版本号外，启动行为同步给启动器本体
+  function bindSettingsSwitch(id, key, hostKey, zhLabel, enLabel){
+    const el = document.getElementById(id);
+    if (!el) return;
+    paintSwitch(id, !!state[key]);
     el.addEventListener('click', () => {
-      const on = el.classList.toggle('on');
-      el.setAttribute('aria-pressed', on ? 'true' : 'false');
-      if (el.id === 'minimizeAfterLaunch') {
-        state.minimizeAfterLaunch = on;
-        try { localStorage.setItem('gta6.launcher.minimizeAfterLaunch', on ? '1' : '0'); } catch (e) { }
-        showToast(L(`启动后最小化到托盘：已${on ? '开启' : '关闭'}`, `Minimize to tray after launch: ${on ? 'on' : 'off'}`));
-        return;
+      const on = !el.classList.contains('on');
+      state[key] = on;
+      paintSwitch(id, on);
+      try { localStorage.setItem('gta6.launcher.' + key, on ? '1' : '0'); } catch (e) { }
+      if (hostKey) hostPost({cmd:'setSetting', key:hostKey, value:on});
+      if (key === 'redDot') {
+        renderUpdateStatus();
+        renderBuildList();
+        renderDetail();
+        renderToolsView();
       }
-      const label = el.closest('.setting-row')?.querySelector('strong')?.textContent || '设置';
-      showToast(L(`${tr(label)}：已${on ? '开启' : '关闭'}（样板演示）`, `${tr(label)}: ${on ? 'on' : 'off'} (demo)`));
+      showToast(L(`${zhLabel}：已${on ? '开启' : '关闭'}`, `${enLabel}: ${on ? 'on' : 'off'}`));
     });
-  });
+  }
+  bindSettingsSwitch('hideConsoleSwitch', 'hideConsole', 'hideConsole', '隐藏 CMD / PowerShell 窗口', 'Hide CMD / PowerShell windows');
+  bindSettingsSwitch('closeToTraySwitch', 'closeToTray', 'closeToTray', '关闭时最小化到托盘', 'Minimize to tray on close');
+  bindSettingsSwitch('desktopNoticeSwitch', 'desktopNotice', 'desktopNotice', '桌面更新提醒', 'Desktop update notice');
+  bindSettingsSwitch('redDotSwitch', 'redDot', 'redDot', '启动器红点', 'Launcher red dot');
+  bindSettingsSwitch('restoreSizeSwitch', 'restoreSize', 'restoreSize', '退出后尺寸', 'Size after exit');
+  bindSettingsSwitch('minimizeAfterLaunch', 'minimizeAfterLaunch', 'minimizeAfterLaunch', '启动后最小化到托盘', 'Minimize to tray after launch');
 
   // 无边框窗口拖动与窗口按钮
   const topbarEl = document.querySelector('.topbar');
@@ -2109,13 +2231,25 @@
     }
   });
 
-  // 启动背景
-  function applyLauncherBackground(dataUrl){
+  // 启动背景：图片保存到启动器自己的数据目录，不再塞进 localStorage
+  const DEFAULT_BG_LUMA = 0.10;
+  function applySurfaceTone(luma){
+    let value = Number(luma);
+    if (!isFinite(value)) value = DEFAULT_BG_LUMA;
+    const alpha = Math.max(.045, Math.min(.82, .045 + Math.max(0, value - DEFAULT_BG_LUMA) * 1.8));
+    const border = Math.max(.04, Math.min(.14, alpha * .28));
+    document.documentElement.style.setProperty('--surface-alpha', alpha.toFixed(3));
+    document.documentElement.style.setProperty('--surface-border', border.toFixed(3));
+    document.documentElement.style.setProperty('--version-alpha', Math.min(.9, alpha * 1.5 + .05).toFixed(3));
+  }
+  applySurfaceTone(DEFAULT_BG_LUMA);
+
+  function applyLauncherBackground(url){
     const bg = $('#customBg');
     const art = document.querySelector('.bg-art');
     if (!bg) return;
-    if (dataUrl) {
-      bg.style.backgroundImage = `url("${dataUrl}")`;
+    if (url) {
+      bg.style.backgroundImage = `url("${url}")`;
       bg.classList.add('active');
       if (art) art.style.display = 'none';
     } else {
@@ -2125,41 +2259,45 @@
     }
   }
 
-  try {
-    const savedBg = localStorage.getItem('gta6.launcher.bg');
-    if (savedBg) applyLauncherBackground(savedBg);
-  } catch {}
+  let legacyBackground = '';
+  try { legacyBackground = localStorage.getItem('gta6.launcher.bg') || ''; } catch (e) { }
+  if (legacyBackground) applyLauncherBackground(legacyBackground);
 
-  $('#bgPick')?.addEventListener('click', () => $('#bgFile')?.click());
-  $('#bgFile')?.addEventListener('change', (event) => {
-    const file = event.target.files && event.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 1920, maxH = 1080;
-        const scale = Math.min(1, maxW / img.width, maxH / img.height);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        let dataUrl = '';
-        try { dataUrl = canvas.toDataURL('image/jpeg', 0.86); }
-        catch { showToast(L('这张图读取不了，换一张试试。', 'This image cannot be read. Try another one.')); return; }
-        try { localStorage.setItem('gta6.launcher.bg', dataUrl); }
-        catch { showToast(L('图片太大，换一张小一点的。', 'The image is too large. Try a smaller one.')); return; }
-        applyLauncherBackground(dataUrl);
-        showToast(L('启动背景已更换。', 'Launch background changed.'));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+  let backgroundInitSeen = false;
+  function handleBackgroundMessage(data){
+    data = data || {};
+    const url = String(data.url || '');
+    const reason = String(data.reason || '');
+    if (url) {
+      applyLauncherBackground(url);
+      legacyBackground = '';
+      try { localStorage.removeItem('gta6.launcher.bg'); } catch (e) { }
+    } else if (reason === 'reset') {
+      legacyBackground = '';
+      try { localStorage.removeItem('gta6.launcher.bg'); } catch (e) { }
+      applyLauncherBackground(null);
+    } else if (!backgroundInitSeen && legacyBackground) {
+      applyLauncherBackground(legacyBackground);
+    } else {
+      applyLauncherBackground(null);
+    }
+    applySurfaceTone(typeof data.luma === 'number' ? data.luma : DEFAULT_BG_LUMA);
+    if (reason === 'pick') showToast(L('启动背景已更换。', 'Launch background changed.'));
+    if (reason === 'reset') showToast(L('已恢复默认背景。', 'Default background restored.'));
+    backgroundInitSeen = true;
+  }
+
+  $('#bgPick')?.addEventListener('click', () => {
+    if (!hostPost({cmd:'pickBackground'})) {
+      showToast(L('请从 GTA6 启动器里更换背景。', 'Change the background from the GTA6 Launcher.'));
+    }
   });
   $('#bgReset')?.addEventListener('click', () => {
-    try { localStorage.removeItem('gta6.launcher.bg'); } catch {}
+    if (hostPost({cmd:'resetBackground'})) return;
+    legacyBackground = '';
+    try { localStorage.removeItem('gta6.launcher.bg'); } catch (e) { }
     applyLauncherBackground(null);
+    applySurfaceTone(DEFAULT_BG_LUMA);
     showToast(L('已恢复默认背景。', 'Default background restored.'));
   });
 
@@ -2222,6 +2360,9 @@
     "更换": "Change",
     "默认": "Default",
     "顶栏 / 左栏 / 底栏": "Top / left / bottom bars",
+    "三种配色，默认深灰玻璃": "Three presets; default dark glass",
+    "深蓝": "Deep blue",
+    "酒红": "Wine red",
     "统一深色玻璃样式": "Unified dark glass style",
     "更新与通知": "Updates & notices",
     "桌面更新提醒": "Desktop update notice",
@@ -2609,6 +2750,7 @@
     state.showVersion = !!on;
     if (persist !== false) {
       try { localStorage.setItem('gta6.launcher.showVersion', state.showVersion ? '1' : '0'); } catch (e) { }
+      hostPost({cmd:'setSetting', key:'showVersion', value:state.showVersion});
     }
     paintShowVersion();
     renderBuildList();
