@@ -887,7 +887,7 @@
         <span class="status-pill" id="monitorPill"><i class="pulse"></i>监控运行中</span>
       </div>
       <div class="top-actions">
-        <span class="version-chip" id="launcherVersion">v1.1</span>
+        <span class="version-chip" id="launcherVersion">v1.2</span>
         <button class="top-btn" id="checkUpdate">检查更新</button>
         <div class="win-controls" aria-label="窗口控制">
           <button id="winMin" type="button" title="最小化" aria-label="最小化">
@@ -1466,7 +1466,7 @@
   let launcherUpdate = { available:false, latest:'' };
   window.setLauncherVersion = function(version){
     const chip = $('#launcherVersion');
-    if (chip) chip.textContent = 'v' + String(version || '1.1');
+    if (chip) chip.textContent = 'v' + String(version || '1.2');
   };
   window.setLauncherUpdate = function(data){
     data = data || {};

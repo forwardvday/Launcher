@@ -164,7 +164,7 @@ namespace GTA6Launcher
         private FileSystemWatcher layersWatcher;
         private FileSystemWatcher toolsWatcher;
         private System.Windows.Forms.Timer watchDebounce;
-        private const string LauncherVersion = "1.1";
+        private const string LauncherVersion = "1.2";
         private const string LauncherManifestUrl = "https://raw.githubusercontent.com/forwardvday/Launcher/main/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";

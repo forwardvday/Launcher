@@ -1,10 +1,10 @@
 # Launcher
 
-Game launcher V1.1 for Windows.
+Game launcher V1.2 for Windows.
 
 ## Download
 
-Download `launcher-v1.1.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.2.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
