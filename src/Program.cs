@@ -157,14 +157,17 @@ namespace GTA6Launcher
         private readonly string sizeFile;
         private readonly string dirsFile;
         private readonly string intervalFile;
+        private readonly string repoFile;
+        private readonly string repoIntervalFile;
         private readonly string langFile;
         private readonly string settingsFile;
         private readonly string backgroundFile;
         private readonly string backgroundRoot;
-        private readonly string repoRoot;
+        private string repoRoot;
         private int pctW = 61;
         private int pctH = 65;
         private int intervalSeconds = 30;
+        private int repoIntervalSeconds = 30;
         private string uiLang = "zh";
         private const double DefaultBackgroundLuma = 0.10;
         private bool closeToTray = true;
@@ -179,8 +182,10 @@ namespace GTA6Launcher
         private bool backgroundHostReady;
         private FileSystemWatcher layersWatcher;
         private FileSystemWatcher toolsWatcher;
+        private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
-        private const string LauncherVersion = "1.3";
+        private System.Windows.Forms.Timer repoDebounce;
+        private const string LauncherVersion = "1.4";
         private const string LauncherManifestUrl = "https://raw.githubusercontent.com/forwardvday/Launcher/main/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
@@ -196,6 +201,7 @@ namespace GTA6Launcher
         private string lastUpdateSignature = "";
         private string defaultLayer;
         private System.Windows.Forms.Timer updateTimer;
+        private System.Windows.Forms.Timer repoUpdateTimer;
         private readonly JavaScriptSerializer json = new JavaScriptSerializer();
 
         private static readonly Regex VersionRx = new Regex(
@@ -217,6 +223,8 @@ namespace GTA6Launcher
             sizeFile = Path.Combine(Boot.DataDir, "size.txt");
             dirsFile = Path.Combine(Boot.DataDir, "dirs.txt");
             intervalFile = Path.Combine(Boot.DataDir, "interval.txt");
+            repoFile = Path.Combine(Boot.DataDir, "repo.txt");
+            repoIntervalFile = Path.Combine(Boot.DataDir, "repointerval.txt");
             langFile = Path.Combine(Boot.DataDir, "lang.txt");
             settingsFile = Path.Combine(Boot.DataDir, "settings.txt");
             backgroundRoot = Path.Combine(Boot.DataDir, "assets");
@@ -225,6 +233,8 @@ namespace GTA6Launcher
             json.MaxJsonLength = int.MaxValue;
             LoadDirs();
             LoadInterval();
+            LoadRepo();
+            LoadRepoInterval();
             LoadLang();
             LoadSettings();
 
@@ -269,14 +279,20 @@ namespace GTA6Launcher
                 }
                 SaveWindowSize();
                 try { if (updateTimer != null) updateTimer.Stop(); } catch { }
+                try { if (repoUpdateTimer != null) repoUpdateTimer.Stop(); } catch { }
                 StopWatchers();
                 try { if (watchDebounce != null) { watchDebounce.Stop(); watchDebounce.Dispose(); } } catch { }
+                try { if (repoDebounce != null) { repoDebounce.Stop(); repoDebounce.Dispose(); } } catch { }
                 try { if (trayIcon != null) { trayIcon.Visible = false; trayIcon.Dispose(); trayIcon = null; } } catch { }
             };
 
             updateTimer = new System.Windows.Forms.Timer();
             updateTimer.Interval = 30000;
             updateTimer.Tick += delegate { SendLayers(null); };
+
+            repoUpdateTimer = new System.Windows.Forms.Timer();
+            repoUpdateTimer.Interval = 30000;
+            repoUpdateTimer.Tick += delegate { SendLayers(null); };
 
             watchDebounce = new System.Windows.Forms.Timer();
             watchDebounce.Interval = 900;
@@ -285,7 +301,16 @@ namespace GTA6Launcher
                 watchDebounce.Stop();
                 SendLayers(null);
             };
+
+            repoDebounce = new System.Windows.Forms.Timer();
+            repoDebounce.Interval = 900;
+            repoDebounce.Tick += delegate
+            {
+                repoDebounce.Stop();
+                SendLayers(null);
+            };
             ApplyIntervalMode();
+            ApplyRepoIntervalMode();
         }
 
         private static string GameRootFromLayers(string layersRoot)
@@ -435,6 +460,52 @@ namespace GTA6Launcher
                 if (seconds < 0) intervalSeconds = -1;
                 else if (seconds == 0) intervalSeconds = 0;
                 else intervalSeconds = Math.Max(5, Math.Min(3600, seconds));
+            }
+            catch { }
+        }
+
+        private void LoadRepo()
+        {
+            try
+            {
+                if (!File.Exists(repoFile)) return;
+                string path = File.ReadAllText(repoFile).Trim();
+                if (path.Length == 0) return;
+                repoRoot = path;
+            }
+            catch { }
+        }
+
+        private void SaveRepo()
+        {
+            try
+            {
+                Directory.CreateDirectory(Boot.DataDir);
+                File.WriteAllText(repoFile, repoRoot ?? "", new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        private void LoadRepoInterval()
+        {
+            try
+            {
+                if (!File.Exists(repoIntervalFile)) return;
+                int seconds;
+                if (!int.TryParse(File.ReadAllText(repoIntervalFile).Trim(), out seconds)) return;
+                if (seconds < 0) repoIntervalSeconds = -1;
+                else if (seconds == 0) repoIntervalSeconds = 0;
+                else repoIntervalSeconds = Math.Max(5, Math.Min(3600, seconds));
+            }
+            catch { }
+        }
+
+        private void SaveRepoInterval()
+        {
+            try
+            {
+                Directory.CreateDirectory(Boot.DataDir);
+                File.WriteAllText(repoIntervalFile, repoIntervalSeconds.ToString(), new UTF8Encoding(false));
             }
             catch { }
         }
@@ -707,6 +778,8 @@ namespace GTA6Launcher
                 msg["layers"] = Directory.Exists(victoryRoot) ? victoryRoot : "";
                 msg["tools"] = Directory.Exists(toolsRoot) ? toolsRoot : "";
                 msg["interval"] = intervalSeconds;
+                msg["repoInterval"] = repoIntervalSeconds;
+                msg["repo"] = Directory.Exists(repoRoot) ? repoRoot : "";
                 msg["lang"] = uiLang;
                 web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
             }
@@ -896,6 +969,12 @@ namespace GTA6Launcher
                     SetInterval(seconds);
                     return;
                 }
+                if (cmd == "setRepoInterval")
+                {
+                    int seconds = msg.ContainsKey("seconds") ? Convert.ToInt32(msg["seconds"]) : repoIntervalSeconds;
+                    SetRepoInterval(seconds);
+                    return;
+                }
                 if (cmd == "setUiLang")
                 {
                     uiLang = string.Equals(Convert.ToString(msg.ContainsKey("lang") ? msg["lang"] : "zh"), "en", StringComparison.OrdinalIgnoreCase) ? "en" : "zh";
@@ -968,7 +1047,7 @@ namespace GTA6Launcher
                 if (updates > 0 && signature != lastUpdateSignature)
                 {
                     lastUpdateSignature = signature;
-                    Toast("本地仓库发现 " + updates + " 个新版：" + updateNames + "，可在卡片里更新。");
+                    Toast("仓库里有 " + updates + " 个新版：" + updateNames + "，请自行替换版本目录。");
                 }
                 if (updates == 0) lastUpdateSignature = "";
                 Boot.Trace("layers " + list.Count + " default=" + (defaultLayer == null ? "" : defaultLayer));
@@ -1020,12 +1099,8 @@ namespace GTA6Launcher
                 string dir = dirs[i];
                 string name = Path.GetFileName(dir);
                 if (string.Equals(name, "工具", StringComparison.OrdinalIgnoreCase)) continue;
-                bool hasLaunch = File.Exists(Path.Combine(dir, @"bin\launch.ps1"));
-                bool hasDarner = File.Exists(Path.Combine(dir, "darner.exe"));
-                bool hasMenu = File.Exists(Path.Combine(dir, @"bin\menu.ps1"));
-                bool hasNerr = File.Exists(Path.Combine(dir, "larp-nerr.exe"));
-                string genericExe = FindLayerExe(dir);
-                if (!hasLaunch && !hasDarner && !hasMenu && !hasNerr && genericExe.Length == 0) continue;
+                if (string.Equals(name, "备份", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!HasLayerEntry(LayerBodyRoot(dir))) continue;
 
                 Dictionary<string, object> layer = BuildLayer(dir, name);
                 if (layer != null) list.Add(layer);
@@ -1074,7 +1149,9 @@ namespace GTA6Launcher
         {
             string family = FamilyFrom(name);
             string version = VersionFrom(name);
-            string key = FamilyKey(family);
+            string key = FamilyKeyOf(name);
+            bool isAmd = key == "larp-amd";
+            dir = LayerBodyRoot(dir);
 
             List<Dictionary<string, object>> entries = new List<Dictionary<string, object>>();
             string genericExe = FindLayerExe(dir);
@@ -1100,7 +1177,9 @@ namespace GTA6Launcher
             layer["familyKey"] = key;
             layer["badge"] = Badge(family);
             layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
-            layer["version"] = version;
+            layer["version"] = isAmd
+                ? (version.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0 ? version : "AMD " + version)
+                : version;
             layer["exactVersion"] = BuildExact(dir, version);
             layer["desc"] = Desc(key);
             layer["tag"] = Tag(key);
@@ -1119,9 +1198,9 @@ namespace GTA6Launcher
 
             UpdateInfo update = FindUpdate(key, version);
             layer["updateAvailable"] = update != null;
-            layer["latestVersion"] = update != null ? update.Version : version;
+            layer["latestVersion"] = update != null ? (isAmd ? "AMD " + update.Version : update.Version) : (isAmd ? "AMD " + version : version);
             layer["latestPackage"] = update != null ? update.PackagePath : "";
-            layer["updateNote"] = update != null ? "本地源码仓库已有 " + update.Version : "";
+            layer["updateNote"] = update != null ? "本地源码仓库已有 " + (isAmd ? "AMD " + update.Version : update.Version) : "";
             return layer;
         }
 
@@ -1162,10 +1241,13 @@ namespace GTA6Launcher
             return best;
         }
 
-        private static string RepoDir(string key)
+        private string RepoDir(string key)
         {
-            string root = @"D:\下载\源码仓库";
+            string root = (repoRoot ?? "").Trim();
+            if (root.Length == 0) return "";
             if (key == "larp") return Path.Combine(root, "LARP");
+            if (key == "larp-amd") return Path.Combine(root, "LARP");
+            if (key == "larp-linux") return Path.Combine(root, "LARP");
             if (key == "cnf") return Path.Combine(root, "CNF-Larp");
             if (key == "nerr") return Path.Combine(root, "CNF-Larp-Nerr");
             if (key == "darner") return Path.Combine(root, "Darner");
@@ -1179,6 +1261,17 @@ namespace GTA6Launcher
             if (key == "larp")
                 return name.StartsWith("LARP-v", StringComparison.OrdinalIgnoreCase)
                     && name.EndsWith("-FULL.zip", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0
+                    && name.IndexOf("-linux-", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "larp-amd")
+                return name.StartsWith("LARP-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith("-FULL.zip", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0
+                    && name.IndexOf("-linux-", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "larp-linux")
+                return name.StartsWith("LARP-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("-linux", StringComparison.OrdinalIgnoreCase) >= 0
                     && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0;
             if (key == "cnf")
                 return (name.StartsWith("CNF-Larp-v", StringComparison.OrdinalIgnoreCase)
@@ -1196,7 +1289,7 @@ namespace GTA6Launcher
                     && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     && name.IndexOf("8GB", StringComparison.OrdinalIgnoreCase) < 0;
             if (key == "gimzzy")
-                return name.StartsWith("Gimzzy-Larp-v", StringComparison.OrdinalIgnoreCase)
+                return name.StartsWith("Gimzzy-Larp", StringComparison.OrdinalIgnoreCase)
                     && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
             return false;
@@ -1266,8 +1359,8 @@ namespace GTA6Launcher
                 }
             }
             SendLayers(null);
-            if (n > 0) Toast("本地仓库发现 " + n + " 个新版：" + names + "，可直接点更新。");
-            else Toast("已是最新：本地仓库没有比已装版本更高的包。");
+            if (n > 0) Toast("仓库里有 " + n + " 个新版：" + names + "，请自行替换版本目录后重扫。");
+            else Toast("已是最新：仓库里没有比已装版本更高的包。");
         }
 
         private void SendLauncherVersion()
@@ -1582,7 +1675,7 @@ namespace GTA6Launcher
             if (key == "foxhound") { list.Add(Key("F1", "设置菜单")); return list; }
             list.Add(Key("F9", "监控窗"));
             list.Add(Key("F10", "设置菜单"));
-            if (key == "larp") list.Add(Key("F7", "第一人称"));
+            if (key == "larp" || key == "larp-amd" || key == "larp-linux") list.Add(Key("F7", "第一人称"));
             return list;
         }
 
@@ -1597,7 +1690,7 @@ namespace GTA6Launcher
         private static List<string> Tools(string key)
         {
             List<string> t = new List<string>();
-            if (key == "larp") { t.Add("worldsmith"); t.Add("dlc"); t.Add("hdr"); return t; }
+            if (key == "larp" || key == "larp-amd" || key == "larp-linux") { t.Add("worldsmith"); t.Add("dlc"); t.Add("hdr"); return t; }
             if (key == "cnf") { t.Add("worldsmith"); t.Add("swap"); t.Add("dlc"); return t; }
             if (key == "nerr") { t.Add("worldsmith"); t.Add("swap"); t.Add("dlc"); t.Add("hdr"); return t; }
             if (key == "delusion") { t.Add("worldsmith"); t.Add("dlc"); t.Add("hdr"); return t; }
@@ -1825,6 +1918,8 @@ namespace GTA6Launcher
         private static string Desc(string key)
         {
             if (key == "larp") return "上游原版 · F9/F10 · X/S";
+            if (key == "larp-amd") return "上游 AMD 版 · F9/F10 · X/S";
+            if (key == "larp-linux") return "上游 Linux 版 · F9/F10 · X/S";
             if (key == "cnf") return "CNF 整合 · F9/F10 · X/S";
             if (key == "nerr") return "Nerr 启动器 · F9/F10 · GUI/X/S";
             if (key == "delusion") return "画质修正 · F9/F10 · X/S";
@@ -1837,7 +1932,7 @@ namespace GTA6Launcher
 
         private static string Tag(string key)
         {
-            if (key == "larp") return "上游原版";
+            if (key == "larp" || key == "larp-amd" || key == "larp-linux") return "上游原版";
             if (key == "cnf") return "CNF 整合";
             if (key == "nerr") return "GUI 启动器";
             if (key == "delusion") return "画质修正";
@@ -1850,7 +1945,7 @@ namespace GTA6Launcher
 
         private static string Accent(string key)
         {
-            if (key == "larp") return "#41e6ff";
+            if (key == "larp" || key == "larp-amd" || key == "larp-linux") return "#41e6ff";
             if (key == "cnf") return "#ff4d9d";
             if (key == "nerr") return "#5ce1a2";
             if (key == "delusion") return "#b388ff";
@@ -1891,6 +1986,7 @@ namespace GTA6Launcher
         {
             if (family.StartsWith("CNF-Larp-Nerr")) return "nerr";
             if (family.StartsWith("CNF-Larp")) return "cnf";
+            if (family.StartsWith("LARP-AMD")) return "larp-amd";
             if (family.StartsWith("LARP")) return "larp";
             if (family.StartsWith("DelusionFix")) return "delusion";
             if (family.StartsWith("Darner")) return "darner";
@@ -1900,17 +1996,81 @@ namespace GTA6Launcher
             return family.ToLowerInvariant();
         }
 
+        private static bool IsAmd(string name)
+        {
+            return name.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("_amd", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool IsLinux(string name)
+        {
+            return name.IndexOf("-linux", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("_linux", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         private static string FamilyFrom(string name)
         {
+            if (name.StartsWith("LARP", StringComparison.OrdinalIgnoreCase)) return "LARP";
             Match m = VersionRx.Match(name);
             string s = m.Success ? name.Substring(0, m.Index).TrimEnd('-', '_', ' ') : name;
             return s.Length == 0 ? name : s;
         }
 
+        private static string FamilyKeyOf(string name)
+        {
+            if (IsAmd(name)) return "larp-amd";
+            if (IsLinux(name)) return "larp-linux";
+            return FamilyKey(FamilyFrom(name));
+        }
+
+        private static bool HasLayerEntry(string dir)
+        {
+            if (File.Exists(Path.Combine(dir, @"bin\launch.ps1"))) return true;
+            if (File.Exists(Path.Combine(dir, @"bin\menu.ps1"))) return true;
+            if (File.Exists(Path.Combine(dir, "larp-nerr.exe"))) return true;
+            if (File.Exists(Path.Combine(dir, "darner.exe"))) return true;
+            if (File.Exists(Path.Combine(dir, "play.cmd"))) return true;
+            if (File.Exists(Path.Combine(dir, "series-x.cmd"))) return true;
+            if (File.Exists(Path.Combine(dir, "series-s.cmd"))) return true;
+            return FindLayerExe(dir).Length > 0;
+        }
+
+        private static string LayerBodyRoot(string dir)
+        {
+            if (HasLayerEntry(dir)) return dir;
+            try
+            {
+                string[] subs = Directory.GetDirectories(dir);
+                Array.Sort(subs, StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < subs.Length; i++)
+                {
+                    if (string.Equals(Path.GetFileName(subs[i]), "Larp", StringComparison.OrdinalIgnoreCase))
+                        return subs[i];
+                }
+                for (int i = 0; i < subs.Length; i++)
+                {
+                    if (HasLayerEntry(subs[i])) return subs[i];
+                }
+            }
+            catch { }
+            return dir;
+        }
+
         private static string VersionFrom(string name)
         {
+            Match amdNum = Regex.Match(name, @"v?\d+(?:\.\d+){1,3}-amd\.\d+", RegexOptions.IgnoreCase);
+            if (amdNum.Success)
+                return amdNum.Value.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? amdNum.Value : "v" + amdNum.Value;
             Match m = VersionRx.Match(name);
-            return m.Success ? m.Value : "—";
+            if (!m.Success)
+            {
+                string fv = FileVersion(name);
+                if (fv.Length == 0) return "—";
+                return fv.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? fv : "v" + fv;
+            }
+            string v = m.Value;
+            if (v.EndsWith("-amd", StringComparison.OrdinalIgnoreCase)) v = v.Substring(0, v.Length - 4);
+            return v.Length == 0 ? "—" : v;
         }
 
         private static string BuildText(string dir, string fallback)
@@ -2061,13 +2221,13 @@ namespace GTA6Launcher
 
             string name = Path.GetFileName(dir);
             string family = FamilyFrom(name);
-            string key = FamilyKey(family);
+            string key = FamilyKeyOf(name);
             UpdateInfo info = FindUpdate(key, VersionFrom(name));
             if (info == null) { Toast("本地仓库里没有比当前更高的版本。"); return; }
 
             DialogResult r = MessageBox.Show(
                 "把 " + family + " 从 " + VersionFrom(name) + " 更新到 " + info.Version + "？\r\n\r\n" +
-                "新版会覆盖当前目录，旧版本目录会移入回收站，只保留最新一版。",
+                "做法是解压覆盖：新包文件写进当前目录，options.ini、game-dir.txt、bindings.ini 和 data/cache 保留，目录名改成新版本号。",
                 "GTA6 启动器", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (r != DialogResult.Yes) return;
 
@@ -2094,22 +2254,29 @@ namespace GTA6Launcher
         private string DoInstall(string dir, string family, string key, string version, string package)
         {
             string name = Path.GetFileName(dir);
-            string targetName = family + "-" + version;
+            string installRoot = LayerBodyRoot(dir);
+            string suffix = "";
+            if (key == "larp-amd" && version.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) < 0) suffix = "-amd";
+            if (key == "larp-linux" && version.IndexOf("-linux", StringComparison.OrdinalIgnoreCase) < 0) suffix = "-linux";
+            string targetName = family + "-" + version + suffix;
             string target = Path.Combine(victoryRoot, targetName);
             string configTemp = Path.Combine(Path.GetTempPath(), "GTA6Launcher_cfg_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(configTemp);
 
-            string[] configs = new string[] { "options.ini", "game-dir.txt", "bindings.ini" };
+            string[] configs = new string[] { "options.ini", "game-dir.txt", "bindings.ini", @"bin\options.ini", @"bin\bindings.ini" };
             for (int i = 0; i < configs.Length; i++)
             {
-                string p = Path.Combine(dir, configs[i]);
-                if (File.Exists(p)) File.Copy(p, Path.Combine(configTemp, configs[i]), true);
+                string p = Path.Combine(installRoot, configs[i]);
+                if (!File.Exists(p)) continue;
+                string dest = Path.Combine(configTemp, configs[i]);
+                Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                File.Copy(p, dest, true);
             }
 
             if (key == "darner")
             {
-                File.Copy(package, Path.Combine(dir, "darner.exe"), true);
-                try { File.WriteAllText(Path.Combine(dir, "版本.txt"), version + Environment.NewLine, Encoding.UTF8); } catch { }
+                File.Copy(package, Path.Combine(installRoot, "darner.exe"), true);
+                try { File.WriteAllText(Path.Combine(installRoot, "版本.txt"), version + Environment.NewLine, Encoding.UTF8); } catch { }
             }
             else
             {
@@ -2120,7 +2287,7 @@ namespace GTA6Launcher
                     ZipFile.ExtractToDirectory(package, staging);
                     string root = FindPackageRoot(staging);
                     if (root == null) throw new InvalidOperationException("包内没有找到启动入口（bin\\launch.ps1 / darner.exe）。");
-                    CopyDirectory(root, dir, true);
+                    CopyDirectory(root, installRoot, true);
                 }
                 finally
                 {
@@ -2131,7 +2298,7 @@ namespace GTA6Launcher
             for (int i = 0; i < configs.Length; i++)
             {
                 string saved = Path.Combine(configTemp, configs[i]);
-                if (File.Exists(saved)) File.Copy(saved, Path.Combine(dir, configs[i]), true);
+                if (File.Exists(saved)) File.Copy(saved, Path.Combine(installRoot, configs[i]), true);
             }
             try { Directory.Delete(configTemp, true); } catch { }
 
@@ -2164,7 +2331,7 @@ namespace GTA6Launcher
                     string n = Path.GetFileName(dirs[i]);
                     if (string.Equals(n, keepName, StringComparison.OrdinalIgnoreCase)) continue;
                     if (string.Equals(n, "工具", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (FamilyKey(FamilyFrom(n)) != key) continue;
+                    if (FamilyKeyOf(n) != key) continue;
                     try
                     {
                         FileSystem.DeleteDirectory(dirs[i], UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
@@ -2232,6 +2399,7 @@ namespace GTA6Launcher
             string name = Path.GetFileName(dir);
             WriteDefault(name);
             Boot.Trace("launch " + name + " entry=" + entry);
+            dir = LayerBodyRoot(dir);
 
             try
             {
@@ -2412,18 +2580,31 @@ namespace GTA6Launcher
         private void PickFolder(string kind)
         {
             bool isTools = string.Equals(kind, "tools", StringComparison.OrdinalIgnoreCase);
+            bool isRepo = string.Equals(kind, "repo", StringComparison.OrdinalIgnoreCase);
             try
             {
                 using (FolderBrowserDialog dlg = new FolderBrowserDialog())
                 {
-                    dlg.Description = isTools ? "选择工具目录（victory\\工具）" : "选择兼容层目录（victory）";
+                    dlg.Description = isRepo
+                        ? "选择本地仓库目录（存放各兼容层发布包的文件夹）"
+                        : (isTools ? "选择工具目录（victory\\工具）" : "选择兼容层目录（victory）");
                     dlg.ShowNewFolderButton = true;
-                    string current = isTools ? toolsRoot : victoryRoot;
+                    string current = isRepo ? repoRoot : (isTools ? toolsRoot : victoryRoot);
                     if (Directory.Exists(current)) dlg.SelectedPath = current;
 
                     if (dlg.ShowDialog(this) != DialogResult.OK) return;
                     string selected = dlg.SelectedPath;
                     if (string.IsNullOrWhiteSpace(selected)) return;
+
+                    if (isRepo)
+                    {
+                        repoRoot = selected;
+                        SaveRepo();
+                        ApplyRepoIntervalMode();
+                        SendLayers("本地仓库已切换到 " + selected + "，正在重新比对。");
+                        SendPaths();
+                        return;
+                    }
 
                     if (isTools)
                     {
@@ -2468,6 +2649,92 @@ namespace GTA6Launcher
                 Toast("检查频率已改为每 " + text + " 一次。");
             }
             SendPaths();
+        }
+
+        private void SetRepoInterval(int seconds)
+        {
+            if (seconds < 0) repoIntervalSeconds = -1;
+            else if (seconds == 0) repoIntervalSeconds = 0;
+            else repoIntervalSeconds = Math.Max(5, Math.Min(3600, seconds));
+
+            SaveRepoInterval();
+            ApplyRepoIntervalMode();
+            if (repoIntervalSeconds < 0) Toast("仓库监控已关闭。");
+            else if (repoIntervalSeconds == 0) Toast("仓库监控已切换为实时检测。");
+            else
+            {
+                string text = repoIntervalSeconds >= 60
+                    ? (repoIntervalSeconds / 60) + " 分钟"
+                    : repoIntervalSeconds + " 秒";
+                Toast("仓库监控已改为每 " + text + " 一次。");
+            }
+            SendPaths();
+        }
+
+        private void ApplyRepoIntervalMode()
+        {
+            if (repoIntervalSeconds < 0)
+            {
+                if (repoUpdateTimer != null) repoUpdateTimer.Stop();
+                StopRepoWatcher();
+                return;
+            }
+
+            if (repoIntervalSeconds == 0)
+            {
+                if (repoUpdateTimer != null) repoUpdateTimer.Stop();
+                StartRepoWatcher();
+                return;
+            }
+
+            StopRepoWatcher();
+            if (repoUpdateTimer != null)
+            {
+                repoUpdateTimer.Stop();
+                repoUpdateTimer.Interval = repoIntervalSeconds * 1000;
+                repoUpdateTimer.Start();
+            }
+        }
+
+        private void StartRepoWatcher()
+        {
+            StopRepoWatcher();
+            try { repoWatcher = CreateRepoWatcher(repoRoot); }
+            catch (Exception ex) { Boot.Trace("repo watch start fail " + ex.Message); }
+        }
+
+        private FileSystemWatcher CreateRepoWatcher(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return null;
+            FileSystemWatcher watcher = new FileSystemWatcher(path);
+            watcher.IncludeSubdirectories = true;
+            watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName;
+            watcher.Created += delegate { KickRepoWatch(); };
+            watcher.Deleted += delegate { KickRepoWatch(); };
+            watcher.Renamed += delegate { KickRepoWatch(); };
+            watcher.EnableRaisingEvents = true;
+            return watcher;
+        }
+
+        private void StopRepoWatcher()
+        {
+            try { if (repoWatcher != null) { repoWatcher.EnableRaisingEvents = false; repoWatcher.Dispose(); } } catch { }
+            repoWatcher = null;
+        }
+
+        private void KickRepoWatch()
+        {
+            try
+            {
+                if (IsDisposed) return;
+                BeginInvoke(new Action(delegate
+                {
+                    if (repoIntervalSeconds != 0 || repoDebounce == null) return;
+                    repoDebounce.Stop();
+                    repoDebounce.Start();
+                }));
+            }
+            catch { }
         }
 
         private void ApplyIntervalMode()

@@ -162,7 +162,7 @@
   .sidebar{
     flex:0 0 220px;
     display:flex;flex-direction:column;
-    padding:16px 12px 12px;
+    padding:16px 12px 6px;
     background:var(--bar);
     border-right:1px solid var(--line);
     backdrop-filter:blur(20px);
@@ -201,11 +201,14 @@
     color:var(--cyan);font-size:10px;cursor:pointer;
   }
   .side-link:hover{color:#a9f4ff}
-  .side-bottom{margin-top:auto;padding-top:12px}
+  .side-bottom{margin-top:auto;padding-top:12px;padding-bottom:0;display:flex;flex-direction:column;gap:8px}
+  .monitor-group{display:flex;flex-direction:column;gap:8px}
+  .monitor-group .side-path{margin-top:12px}
+  .monitor-group.repo-group .side-path{margin-bottom:0}
   .monitor-row{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--muted)}
   .monitor-row strong{margin-left:auto;font-weight:500;color:var(--green);font-size:10px}
   .side-path{
-    margin-top:8px;font-size:9px;line-height:1.45;color:var(--dim);
+    margin-top:12px;font-size:9px;line-height:1.45;color:var(--dim);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .content{
@@ -277,7 +280,7 @@
   }
   .family-badge.small-text{font-size:9.5px;letter-spacing:.02em}
   .build-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-  .build-name{display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap;overflow:hidden}
+  .build-name{display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden}
   .build-name strong{font-size:12.5px;font-weight:650;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis}
   .build-version{
     font-size:10px;font-weight:700;color:var(--amber);letter-spacing:.02em;flex-shrink:0;
@@ -966,8 +969,12 @@
         </div>
 
         <div class="side-bottom">
+          <div class="monitor-group repo-group">
+            <div class="monitor-row"><span class="dot ready" id="repoMonitorDot"></span><span>仓库监控</span><strong id="repoMonitorStatus">未设置仓库</strong></div>
+            <div class="side-path repo-path" id="repoSidePath" style="display:none" title="本地仓库目录"></div>
+          </div>
           <div class="monitor-row"><span class="dot ready" id="monitorDot"></span><span>后台监控</span><strong id="monitorStatus">运行中</strong></div>
-          <div class="side-path" title="正在读取兼容层目录">正在读取兼容层目录</div>
+          <div class="side-path" id="layersSidePath" title="正在读取兼容层目录">正在读取兼容层目录</div>
         </div>
       </aside>
 
@@ -1107,13 +1114,33 @@
                 <button class="switch on" id="redDotSwitch" type="button" aria-pressed="true" aria-label="启动器红点"></button>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>检查更新频率</strong><small>后台监控 Release 与构建源</small></div>
+                <div class="setting-copy"><strong>后台监控</strong><small>实时扫描当前构建库（兼容层目录）</small></div>
                 <div class="dropdown" id="intervalDropdown" data-value="30">
                   <button class="dropdown-trigger" id="intervalTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
                     <span id="intervalLabel">30 秒</span>
                     <i class="dropdown-caret" aria-hidden="true"></i>
                   </button>
-                  <div class="dropdown-menu" id="intervalMenu" role="listbox" aria-label="检查更新频率">
+                  <div class="dropdown-menu" id="intervalMenu" role="listbox" aria-label="后台监控频率">
+                    <button class="dropdown-option" type="button" data-value="0" role="option">实时</button>
+                    <button class="dropdown-option selected" type="button" data-value="30" role="option">30 秒</button>
+                    <button class="dropdown-option" type="button" data-value="60" role="option">1 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="180" role="option">3 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="300" role="option">5 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="600" role="option">10 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="900" role="option">15 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="1800" role="option">30 分钟</button>
+                    <button class="dropdown-option" type="button" data-value="-1" role="option">关闭</button>
+                  </div>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>仓库监控</strong><small>扫描本地仓库，发现比已装版本更高的包</small></div>
+                <div class="dropdown" id="repoIntervalDropdown" data-value="30">
+                  <button class="dropdown-trigger" id="repoIntervalTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                    <span id="repoIntervalLabel">30 秒</span>
+                    <i class="dropdown-caret" aria-hidden="true"></i>
+                  </button>
+                  <div class="dropdown-menu" id="repoIntervalMenu" role="listbox" aria-label="仓库监控频率">
                     <button class="dropdown-option" type="button" data-value="0" role="option">实时</button>
                     <button class="dropdown-option selected" type="button" data-value="30" role="option">30 秒</button>
                     <button class="dropdown-option" type="button" data-value="60" role="option">1 分钟</button>
@@ -1137,6 +1164,10 @@
               <div class="setting-row">
                 <div class="setting-copy"><strong>工具目录</strong><small>工具与补丁不要跟版本文件夹混在一起</small></div>
                 <button class="path-pill" id="toolsPath" data-pick="tools" type="button" title="工具目录">victory\工具\</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>本地仓库</strong><small>“立即检查”和仓库监控读取这个目录</small></div>
+                <button class="path-pill" id="repoPath" data-pick="repo" type="button" title="本地仓库目录">未选择</button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>版本号显示</strong><small>开启时显示版本号</small></div>
@@ -1315,7 +1346,7 @@
   function translationKey(text, target){ return String(target || 'zh') + '|' + String(text || ''); }
   const state = {
     selected:'', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[], layerRoot:'', toolRoot:'',
-    interval:30, showVersion:savedShowVersion, minimizeAfterLaunch:savedMinimizeAfterLaunch,
+    interval:30, repoInterval:30, repoRoot:'', showVersion:savedShowVersion, minimizeAfterLaunch:savedMinimizeAfterLaunch,
     barTheme:savedBarTheme, redDot:savedRedDot, hideConsole:savedHideConsole,
     closeToTray:savedCloseToTray, desktopNotice:savedDesktopNotice, restoreSize:savedRestoreSize
   };
@@ -1506,6 +1537,20 @@
     }
     const md = $('#monitorDot');
     if (md) md.classList.toggle('off', off);
+
+    const rInterval = Number(state.repoInterval);
+    const rOff = rInterval < 0;
+    const rLive = rInterval === 0;
+    const hasRepo = !!state.repoRoot;
+    const rs = $('#repoMonitorStatus');
+    if (rs) {
+      rs.textContent = !hasRepo
+        ? L('未设置仓库', 'No repo')
+        : (rOff ? L('已关闭', 'Closed') : (rLive ? L('实时', 'Live') : L('运行中', 'Running')));
+      rs.classList.toggle('off', rOff || !hasRepo);
+    }
+    const rd = $('#repoMonitorDot');
+    if (rd) rd.className = 'dot ' + ((rOff || !hasRepo) ? 'off' : 'ready');
   }
 
   function hostPost(msg){
@@ -1637,6 +1682,19 @@
     renderMonitorStatus();
   }
 
+  function setRepoIntervalValue(value){
+    const key = String(value);
+    state.repoInterval = Number(key);
+    const dropdown = $('#repoIntervalDropdown');
+    const label = $('#repoIntervalLabel');
+    if (dropdown) dropdown.dataset.value = key;
+    if (label) label.textContent = intervalLabels[key] || '30 秒';
+    $$('#repoIntervalMenu .dropdown-option').forEach(opt => {
+      opt.classList.toggle('selected', opt.dataset.value === key);
+    });
+    renderMonitorStatus();
+  }
+
   function updateLayerHint(){
     const el = $('#layersHint');
     if (!el) return;
@@ -1654,19 +1712,29 @@
     el.title = raw;
   }
 
-  window.setPaths = function(layers, tools, interval, lang){
+  window.setPaths = function(layers, tools, interval, lang, repo, repoInterval){
     state.layerRoot = layers || '';
     state.toolRoot = tools || '';
+    state.repoRoot = repo || '';
     const lp = $('#layersPath');
     const tp = $('#toolsPath');
+    const rp = $('#repoPath');
     if (lp) { lp.textContent = layers || '选择文件夹'; lp.title = layers || '兼容层目录'; }
     if (tp) { tp.textContent = tools || '选择文件夹'; tp.title = tools || '工具目录'; }
-    $$('.side-path').forEach(el => { el.textContent = layers || ''; el.title = layers || ''; });
+    if (rp) { rp.textContent = repo || '未选择'; rp.title = repo || '本地仓库目录'; }
+    const lsp = $('#layersSidePath');
+    if (lsp) { lsp.textContent = layers || ''; lsp.title = layers || ''; }
+    const rsp = $('#repoSidePath');
+    if (rsp) {
+      if (repo) { rsp.style.display = ''; rsp.textContent = repo; rsp.title = repo; }
+      else { rsp.style.display = 'none'; rsp.textContent = ''; rsp.title = ''; }
+    }
     const addr = document.querySelector('.addressbar');
     const addrPath = addr ? addr.querySelector('.path') : null;
     if (addrPath) addrPath.textContent = layers || '';
     if (addr) addr.title = layers || '';
     if (interval !== undefined && interval !== null) setIntervalValue(interval);
+    if (repoInterval !== undefined && repoInterval !== null) setRepoIntervalValue(repoInterval);
     if (lang === 'zh' || lang === 'en') setLanguage(lang, false);
     updateLayerHint();
     renderMonitorStatus();
@@ -1686,7 +1754,7 @@
       if (data.cmd === 'windowSize') window.setWindowSize(data.w, data.h);
       if (data.cmd === 'settings') window.applySettings(data);
       if (data.cmd === 'background') handleBackgroundMessage(data);
-      if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval, data.lang);
+      if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval, data.lang, data.repo, data.repoInterval);
       if (data.cmd === 'launcherVersion') window.setLauncherVersion(data.version);
       if (data.cmd === 'launcherUpdate') window.setLauncherUpdate(data);
       if (data.cmd === 'tools') { state.toolItems = data.list || []; if (state.view === 'tools') renderToolsView(); ensureDynamicTranslations(); }
@@ -1748,17 +1816,18 @@
 
     list.innerHTML = filtered.map(b => {
       const versionChip = (state.showVersion && b.version && b.version !== '—') ? `<span class="build-version">${escHtml(b.version)}</span>` : '';
+      const updateChip = (b.updateAvailable && state.redDot) ? `<span class="update-chip">${escHtml(L('新版 ', 'New '))}${escHtml(b.latestVersion)}</span>` : '';
       return `
       <button class="build-row ${b.id === state.selected ? 'active' : ''}" style="--accent:${b.accent}" data-build="${b.id}" type="button">
         <span class="family-badge ${b.smallBadge ? 'small-text' : ''}">${b.badge}</span>
         <span class="build-main">
-          <span class="build-name"><strong>${escHtml(buildTitle(b))}</strong></span>
+          <span class="build-name"><strong>${escHtml(buildTitle(b))}</strong>${updateChip}</span>
           <span class="build-bottom">
             <span class="build-desc">${escHtml(tr(b.desc))}</span>
             ${versionChip}
           </span>
         </span>
-        <span class="build-meta">${b.updateAvailable && state.redDot ? `<span class="update-chip">${escHtml(L('新版 ', 'New '))}${escHtml(b.latestVersion)}</span>` : ''}${statusMarkup(b)}</span>
+        <span class="build-meta">${statusMarkup(b)}</span>
         <span class="chev">›</span>
       </button>
     `;
@@ -1830,7 +1899,7 @@
             <div class="detail-version">${escHtml(headerVersion)}</div>
           </div>
         </div>
-        ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(L(`本地仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}`, `New ${b.latestVersion} in the local repo; installed ${b.version}`))}</span><button id="updateBtn" type="button">${escHtml(L('更新到此版本', 'Update to this build'))}</button></div>` : ''}
+        ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会解压覆盖，配置和缓存保留`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update extracts over the folder and keeps config/cache.`))}</span><button id="updateBtn" type="button">${escHtml(L(`更新到 ${b.latestVersion}`, `Update to ${b.latestVersion}`))}</button></div>` : ''}
         ${hotkeyMarkup}
       </div>
 
@@ -2215,6 +2284,25 @@
       showToast(L('请从 GTA6 启动器里调整检查频率。', 'Adjust the update check frequency from the GTA6 Launcher.'));
     }
   });
+  $('#repoIntervalTrigger')?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const dropdown = $('#repoIntervalDropdown');
+    if (!dropdown) return;
+    const open = !dropdown.classList.contains('open');
+    closeDropdowns();
+    dropdown.classList.toggle('open', open);
+    event.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  $('#repoIntervalMenu')?.addEventListener('click', (event) => {
+    const option = event.target.closest('.dropdown-option');
+    if (!option) return;
+    const seconds = parseInt(option.dataset.value, 10);
+    setRepoIntervalValue(option.dataset.value);
+    closeDropdowns();
+    if (!hostPost({cmd:'setRepoInterval', seconds:seconds})) {
+      showToast(L('请从 GTA6 启动器里调整仓库监控频率。', 'Adjust the repo monitor frequency from the GTA6 Launcher.'));
+    }
+  });
   document.addEventListener('click', (event) => {
     if (!event.target.closest('.dropdown, .entry-picker')) closeDropdowns();
   });
@@ -2308,6 +2396,12 @@
     "监控已关闭": "Monitoring off",
     "实时监控中": "Live monitoring",
     "后台监控": "Background monitor",
+    "仓库监控": "Repo monitor",
+    "未设置仓库": "No repo",
+    "本地仓库": "Local repo",
+    "实时扫描当前构建库（兼容层目录）": "Scan the current build folder in real time",
+    "扫描本地仓库，发现比已装版本更高的包": "Scan the local repo for packages newer than the installed build",
+    "“立即检查”和仓库监控读取这个目录": "Check now and the repo monitor read this folder",
     "运行中": "Running",
     "已关闭": "Closed",
     "检查更新": "Check for updates",
