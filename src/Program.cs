@@ -148,7 +148,7 @@ namespace GTA6Launcher
 
     internal sealed class LauncherForm : Form
     {
-        private readonly string gameRoot;
+        private string gameRoot;
         private string victoryRoot;
         private string toolsRoot;
         private readonly string windowFile;
@@ -191,9 +191,9 @@ namespace GTA6Launcher
 
         public LauncherForm()
         {
-            gameRoot = FindGameRoot();
-            victoryRoot = Path.Combine(gameRoot, "victory");
-            toolsRoot = Path.Combine(victoryRoot, "工具");
+            gameRoot = "";
+            victoryRoot = "";
+            toolsRoot = "";
             windowFile = Path.Combine(Boot.DataDir, "window.txt");
             sizeFile = Path.Combine(Boot.DataDir, "size.txt");
             dirsFile = Path.Combine(Boot.DataDir, "dirs.txt");
@@ -254,20 +254,20 @@ namespace GTA6Launcher
             ApplyIntervalMode();
         }
 
-        private static string FindGameRoot()
+        private static string GameRootFromLayers(string layersRoot)
         {
-            string b = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-            if (Directory.Exists(Path.Combine(b, "victory"))) return b;
-
             try
             {
-                string p = Path.GetDirectoryName(b);
-                if (!string.IsNullOrEmpty(p) && Directory.Exists(Path.Combine(p, "victory"))) return p;
+                string root = (layersRoot ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (root.Length == 0) return "";
+                if (string.Equals(Path.GetFileName(root), "victory", StringComparison.OrdinalIgnoreCase))
+                {
+                    string parent = Path.GetDirectoryName(root);
+                    if (!string.IsNullOrEmpty(parent)) return parent;
+                }
+                return root;
             }
-            catch { }
-
-            if (Directory.Exists(@"D:\Games\GAT6\victory")) return @"D:\Games\GAT6";
-            return b;
+            catch { return ""; }
         }
 
         private void LoadWindowSize()
@@ -337,16 +337,46 @@ namespace GTA6Launcher
             try
             {
                 if (!File.Exists(dirsFile)) return;
+                string layers = "";
+                string tools = "";
+                bool hasConfigured = false;
+                bool configured = false;
                 foreach (string line in File.ReadAllLines(dirsFile, Encoding.UTF8))
                 {
                     int i = line.IndexOf('=');
                     if (i <= 0) continue;
                     string key = line.Substring(0, i).Trim().ToLowerInvariant();
                     string value = line.Substring(i + 1).Trim();
-                    if (value.Length == 0) continue;
-                    if (key == "layers") victoryRoot = value;
-                    if (key == "tools") toolsRoot = value;
+                    if (key == "configured")
+                    {
+                        hasConfigured = true;
+                        configured = value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
+                    }
+                    if (key == "layers") layers = value;
+                    if (key == "tools") tools = value;
                 }
+                if (hasConfigured)
+                {
+                    if (!configured) return;
+                }
+                else
+                {
+                    // 兼容旧版留下的记录：自己选过的目录继续保留；
+                    // 但旧版硬编码的默认 victory 路径按“未选择”处理，避免升级后自动带入默认目录。
+                    if (layers.Length == 0 && tools.Length == 0) return;
+                    if (layers.Length > 0 && SamePath(layers, @"D:\Games\GAT6\victory"))
+                    {
+                        layers = "";
+                        tools = "";
+                    }
+                }
+                if (layers.Length > 0)
+                {
+                    victoryRoot = layers;
+                    gameRoot = GameRootFromLayers(layers);
+                }
+                if (tools.Length > 0) toolsRoot = tools;
+                if (!hasConfigured && (victoryRoot.Length > 0 || toolsRoot.Length > 0)) SaveDirs();
             }
             catch { }
         }
@@ -357,7 +387,7 @@ namespace GTA6Launcher
             {
                 Directory.CreateDirectory(Boot.DataDir);
                 File.WriteAllText(dirsFile,
-                    "layers=" + victoryRoot + "\r\ntools=" + toolsRoot + "\r\n",
+                    "configured=1\r\nlayers=" + victoryRoot + "\r\ntools=" + toolsRoot + "\r\n",
                     Encoding.UTF8);
             }
             catch { }
@@ -664,6 +694,7 @@ namespace GTA6Launcher
 
         private string ReadDefault()
         {
+            if (string.IsNullOrEmpty(victoryRoot)) return "";
             try
             {
                 string p = Path.Combine(victoryRoot, "default-layer.txt");
@@ -2092,6 +2123,7 @@ namespace GTA6Launcher
                     {
                         string oldVictory = victoryRoot;
                         victoryRoot = selected;
+                        gameRoot = GameRootFromLayers(victoryRoot);
                         if (SamePath(toolsRoot, Path.Combine(oldVictory, "工具")))
                             toolsRoot = Path.Combine(victoryRoot, "工具");
                     }

@@ -1441,6 +1441,11 @@
     const el = $('#layersHint');
     if (!el) return;
     const raw = String(state.layerRoot || '');
+    if (!raw) {
+      el.textContent = L('还没有选择兼容层目录，请先在设置里选择包含构建的文件夹。', 'No compatibility folder selected. Choose one in Settings.');
+      el.title = '';
+      return;
+    }
     const trimmed = raw.replace(/[\\\/]+$/, '');
     const name = trimmed ? trimmed.split(/[\\\/]/).pop() : L('当前', 'the selected');
     el.textContent = isEn()
@@ -1465,6 +1470,9 @@
     if (lang === 'zh' || lang === 'en') setLanguage(lang, false);
     updateLayerHint();
     renderMonitorStatus();
+    renderBuildList();
+    renderDetail();
+    renderVersions();
   };
 
   if (window.chrome && window.chrome.webview) {
@@ -1527,7 +1535,8 @@
     });
 
     if (!builds.length){
-      list.innerHTML = `<div class="empty">${escHtml(L('当前兼容层目录没有扫描到构建。', 'No builds found in the selected compatibility folder.'))}</div>`;
+      const noRoot = !state.layerRoot;
+      list.innerHTML = `<div class="empty">${escHtml(noRoot ? L('还没有选择兼容层目录，请先在设置里选择文件夹。', 'No compatibility folder selected. Choose one in Settings.') : L('当前兼容层目录没有扫描到构建。', 'No builds found in the selected compatibility folder.'))}</div>`;
       return;
     }
     if (!filtered.length){
@@ -1563,7 +1572,7 @@
     const panel = $('#detailPanel');
     if (!b){
       panel.style.removeProperty('--accent');
-      panel.innerHTML = `<div class="empty" style="margin:24px 0">${escHtml(L('当前兼容层目录没有构建。先在设置里选择包含兼容层的文件夹，或点“重新扫描”。', 'No builds in the selected compatibility folder. Choose a folder with builds in Settings, or click Rescan.'))}</div>`;
+      panel.innerHTML = `<div class="empty" style="margin:24px 0">${escHtml(L(!state.layerRoot ? '还没有选择兼容层目录，请先在设置里选择包含兼容层的文件夹。' : '当前兼容层目录没有构建。先在设置里选择包含兼容层的文件夹，或点“重新扫描”。', !state.layerRoot ? 'No compatibility folder selected. Choose a folder with builds in Settings.' : 'No builds in the selected compatibility folder. Choose a folder with builds in Settings, or click Rescan.'))}</div>`;
       const fs = $('#footerSelection');
       if (fs) fs.textContent = '—';
       const tc = $('#toolsCurrent');
@@ -1847,7 +1856,7 @@
   function renderVersions(){
     const timeline = $('#versionTimeline');
     if (!builds.length){
-      timeline.innerHTML = `<div class="empty">${escHtml(L('当前兼容层目录没有可记录的构建。', 'No builds to record in the selected compatibility folder.'))}</div>`;
+      timeline.innerHTML = `<div class="empty">${escHtml(!state.layerRoot ? L('还没有选择兼容层目录，请先在设置里选择文件夹。', 'No compatibility folder selected. Choose one in Settings.') : L('当前兼容层目录没有可记录的构建。', 'No builds to record in the selected compatibility folder.'))}</div>`;
       return;
     }
     timeline.innerHTML = builds.map(b => `
