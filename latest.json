@@ -2,5 +2,5 @@
   "version": "1.4",
   "url": "https://github.com/forwardvday/Launcher/releases/download/v1.4/launcher-v1.4.zip",
   "sha256": "87864980e72dfa1839f0019b288865cc6879e443e4db1e76409b708221eb5fb4",
-  "notes": "Launcher V1.4"
+  "notes": "Launcher V1.4: configurable local repository, separate repository monitor, overlay updates matched by flavor (NVIDIA / AMD / Linux), nested Larp folder detection."
 }
