@@ -155,14 +155,16 @@ namespace GTA6Launcher
         private readonly string sizeFile;
         private readonly string dirsFile;
         private readonly string intervalFile;
+        private readonly string langFile;
         private readonly string repoRoot;
         private int pctW = 61;
         private int pctH = 65;
         private int intervalSeconds = 30;
+        private string uiLang = "zh";
         private FileSystemWatcher layersWatcher;
         private FileSystemWatcher toolsWatcher;
         private System.Windows.Forms.Timer watchDebounce;
-        private const string LauncherVersion = "1.0";
+        private const string LauncherVersion = "1.1";
         private const string LauncherManifestUrl = "https://raw.githubusercontent.com/forwardvday/Launcher/main/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
@@ -178,7 +180,7 @@ namespace GTA6Launcher
         private readonly JavaScriptSerializer json = new JavaScriptSerializer();
 
         private static readonly Regex VersionRx = new Regex(
-            @"(v?\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d+)?(?:-[A-Za-z0-9]+)?|v?\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9]+)?)$",
+            @"(v?\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d+)?(?:-[A-Za-z0-9]+)?|v?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+)?)$",
             RegexOptions.IgnoreCase);
 
         [DllImport("user32.dll")]
@@ -196,11 +198,13 @@ namespace GTA6Launcher
             sizeFile = Path.Combine(Boot.DataDir, "size.txt");
             dirsFile = Path.Combine(Boot.DataDir, "dirs.txt");
             intervalFile = Path.Combine(Boot.DataDir, "interval.txt");
+            langFile = Path.Combine(Boot.DataDir, "lang.txt");
             repoRoot = @"D:\下载\源码仓库";
             LoadDirs();
             LoadInterval();
+            LoadLang();
 
-            Text = "GTA6 启动器";
+            Text = uiLang == "en" ? "GTA6 Launcher" : "GTA6 启动器";
             BackColor = Color.FromArgb(7, 7, 12);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.None;
@@ -383,6 +387,27 @@ namespace GTA6Launcher
             catch { }
         }
 
+        private void LoadLang()
+        {
+            try
+            {
+                if (!File.Exists(langFile)) return;
+                string value = File.ReadAllText(langFile).Trim().ToLowerInvariant();
+                uiLang = value == "en" ? "en" : "zh";
+            }
+            catch { }
+        }
+
+        private void SaveLang()
+        {
+            try
+            {
+                Directory.CreateDirectory(Boot.DataDir);
+                File.WriteAllText(langFile, uiLang, Encoding.UTF8);
+            }
+            catch { }
+        }
+
         private void SendPaths()
         {
             if (!webReady) return;
@@ -393,6 +418,7 @@ namespace GTA6Launcher
                 msg["layers"] = Directory.Exists(victoryRoot) ? victoryRoot : "";
                 msg["tools"] = Directory.Exists(toolsRoot) ? toolsRoot : "";
                 msg["interval"] = intervalSeconds;
+                msg["lang"] = uiLang;
                 web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
             }
             catch { }
@@ -503,7 +529,12 @@ namespace GTA6Launcher
                 if (msg == null) return;
                 string cmd = msg.ContainsKey("cmd") ? Convert.ToString(msg["cmd"]) : "";
                 if (cmd == "ready") { SendLayers(null); return; }
-                if (cmd == "rescan") { SendLayers("已重新扫描 victory 目录"); return; }
+                if (cmd == "rescan")
+                {
+                    SendLayers("已重新扫描 " + LayerRootName() + " 目录");
+                    SendPaths();
+                    return;
+                }
                 if (cmd == "launch")
                 {
                     string layer = msg.ContainsKey("layer") ? Convert.ToString(msg["layer"]) : "";
@@ -517,6 +548,7 @@ namespace GTA6Launcher
                     OpenLayer(layer);
                     return;
                 }
+                if (cmd == "openRoot") { OpenLayersRoot(); return; }
                 if (cmd == "openTool") { OpenTools(); return; }
                 if (cmd == "openPath")
                 {
@@ -532,6 +564,13 @@ namespace GTA6Launcher
                 {
                     int seconds = msg.ContainsKey("seconds") ? Convert.ToInt32(msg["seconds"]) : intervalSeconds;
                     SetInterval(seconds);
+                    return;
+                }
+                if (cmd == "setUiLang")
+                {
+                    uiLang = string.Equals(Convert.ToString(msg.ContainsKey("lang") ? msg["lang"] : "zh"), "en", StringComparison.OrdinalIgnoreCase) ? "en" : "zh";
+                    SaveLang();
+                    Text = uiLang == "en" ? "GTA6 Launcher" : "GTA6 启动器";
                     return;
                 }
                 if (cmd == "check") { CheckUpdates(); return; }
@@ -642,7 +681,7 @@ namespace GTA6Launcher
         {
             List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
             defaultLayer = ReadDefault();
-            if (!Directory.Exists(victoryRoot)) return list;
+            if (!Directory.Exists(victoryRoot)) { defaultLayer = ""; return list; }
 
             string[] dirs = Directory.GetDirectories(victoryRoot);
             for (int i = 0; i < dirs.Length; i++)
@@ -654,35 +693,24 @@ namespace GTA6Launcher
                 bool hasDarner = File.Exists(Path.Combine(dir, "darner.exe"));
                 bool hasMenu = File.Exists(Path.Combine(dir, @"bin\menu.ps1"));
                 bool hasNerr = File.Exists(Path.Combine(dir, "larp-nerr.exe"));
-                if (!hasLaunch && !hasDarner && !hasMenu && !hasNerr) continue;
+                string genericExe = FindLayerExe(dir);
+                if (!hasLaunch && !hasDarner && !hasMenu && !hasNerr && genericExe.Length == 0) continue;
 
                 Dictionary<string, object> layer = BuildLayer(dir, name);
                 if (layer != null) list.Add(layer);
             }
 
-            // 同一家只保留最新一版；旧版本目录不进入启动器列表。
-            Dictionary<string, Dictionary<string, object>> newest =
-                new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < list.Count; i++)
-            {
-                string key = Convert.ToString(list[i]["familyKey"]);
-                if (!newest.ContainsKey(key))
-                {
-                    newest[key] = list[i];
-                    continue;
-                }
-                string oldV = Convert.ToString(newest[key]["version"]);
-                string newV = Convert.ToString(list[i]["version"]);
-                if (CompareVersions(newV, oldV) > 0) newest[key] = list[i];
-            }
-            list = new List<Dictionary<string, object>>(newest.Values);
-
+            // 不再按同一家只留最新版。用户选择哪个目录，就把目录里扫到的每一项都列出来；
+            // 精确 build 相同的重复目录也保留，由用户自己判断要保留哪一份。
             list.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
                 int oa = FamilyOrder(Convert.ToString(a["family"]));
                 int ob = FamilyOrder(Convert.ToString(b["family"]));
                 if (oa != ob) return oa.CompareTo(ob);
-                return string.Compare(Convert.ToString(b["version"]), Convert.ToString(a["version"]),
+                int c = string.Compare(Convert.ToString(b["version"]), Convert.ToString(a["version"]),
+                    StringComparison.OrdinalIgnoreCase);
+                if (c != 0) return c;
+                return string.Compare(Convert.ToString(a["folder"]), Convert.ToString(b["folder"]),
                     StringComparison.OrdinalIgnoreCase);
             });
 
@@ -696,7 +724,19 @@ namespace GTA6Launcher
                 list[0]["isDefault"] = true;
                 defaultLayer = Convert.ToString(list[0]["id"]);
             }
+            if (list.Count == 0) defaultLayer = "";
             return list;
+        }
+
+        private string LayerRootName()
+        {
+            try
+            {
+                string root = (victoryRoot ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string name = Path.GetFileName(root);
+                return string.IsNullOrEmpty(name) ? "所选" : name;
+            }
+            catch { return "所选"; }
         }
 
         private Dictionary<string, object> BuildLayer(string dir, string name)
@@ -706,6 +746,7 @@ namespace GTA6Launcher
             string key = FamilyKey(family);
 
             List<Dictionary<string, object>> entries = new List<Dictionary<string, object>>();
+            string genericExe = FindLayerExe(dir);
             if (File.Exists(Path.Combine(dir, "larp-nerr.exe")))
                 entries.Add(Entry("gui", "larp-nerr.exe", "larp-nerr.exe"));
             if (File.Exists(Path.Combine(dir, "series-x.cmd")))
@@ -715,27 +756,32 @@ namespace GTA6Launcher
             if (File.Exists(Path.Combine(dir, "darner.exe")))
                 entries.Add(Entry("console", "darner.exe", "darner.exe"));
             if (File.Exists(Path.Combine(dir, "play.cmd")))
-                entries.Add(Entry("menu", "play.cmd", "play.cmd"));
+                entries.Add(Entry("menu", "菜单", "play.cmd"));
+            if (entries.Count == 0 && genericExe.Length > 0)
+                entries.Add(Entry("exe", Path.GetFileName(genericExe), Path.GetFileName(genericExe)));
             if (entries.Count == 0) return null;
 
             bool isDarner = key == "darner";
             Dictionary<string, object> layer = new Dictionary<string, object>();
             layer["id"] = name;
+            layer["folder"] = name;
             layer["family"] = family;
             layer["familyKey"] = key;
             layer["badge"] = Badge(family);
             layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
             layer["version"] = version;
+            layer["exactVersion"] = BuildExact(dir, version);
             layer["desc"] = Desc(key);
             layer["tag"] = Tag(key);
             layer["status"] = isDarner ? "测试" : "就绪";
             layer["statusKey"] = isDarner ? "test" : "ready";
             layer["accent"] = Accent(key);
-            layer["build"] = BuildText(dir, name);
+            layer["build"] = BuildExact(dir, version);
+            layer["buildDetail"] = BuildText(dir, name);
             layer["size"] = "—";
             layer["hotkeys"] = Hotkeys(key);
             layer["tools"] = Tools(key);
-            layer["note"] = "扫描自 victory\\" + name + "；启动器只负责选层、写默认层和隐藏命令行。";
+            layer["note"] = "扫描自 " + LayerRootName() + "\\" + name + "；启动器只负责选层、写默认层和隐藏命令行。";
             layer["entry"] = Convert.ToString(entries[0]["id"]);
             layer["entries"] = entries;
             layer["isDefault"] = string.Equals(name, defaultLayer, StringComparison.OrdinalIgnoreCase);
@@ -1200,7 +1246,8 @@ namespace GTA6Launcher
         private static List<Dictionary<string, object>> Hotkeys(string key)
         {
             List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
-            if (key == "darner") return list;
+            if (key == "darner" || key == "revictory") return list;
+            if (key == "foxhound") { list.Add(Key("F1", "设置菜单")); return list; }
             list.Add(Key("F9", "监控窗"));
             list.Add(Key("F10", "设置菜单"));
             if (key == "larp") list.Add(Key("F7", "第一人称"));
@@ -1233,35 +1280,91 @@ namespace GTA6Launcher
             try
             {
                 if (!Directory.Exists(toolsRoot)) return result;
+
+                string rootName = Path.GetFileName((toolsRoot ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                // 用户直接选中某个工具文件夹时，把这个文件夹当成一个工具，而不是继续拆它的子目录。
+                if (!IsToolGroup(rootName) && FindToolEntry(toolsRoot).Length > 0)
+                {
+                    AddToolDirectory(toolsRoot, "直接扫描", result, true);
+                    return result;
+                }
+
                 foreach (string groupDir in Directory.GetDirectories(toolsRoot))
                 {
                     string group = Path.GetFileName(groupDir);
                     if (group.StartsWith("09")) continue;
 
-                    foreach (string toolDir in Directory.GetDirectories(groupDir))
+                    if (IsToolGroup(group))
                     {
-                        string entry = FindToolEntry(toolDir);
-                        int count = 0;
-                        try { count = Directory.GetFiles(toolDir, "*", System.IO.SearchOption.AllDirectories).Length; }
-                        catch { }
-                        string keys, summary;
-                        ReadToolInfo(toolDir, out keys, out summary);
-                        result.Add(ToolItem(Path.GetFileName(toolDir), group, toolDir, entry, count, keys, summary));
+                        foreach (string toolDir in Directory.GetDirectories(groupDir))
+                            AddToolDirectory(toolDir, group, result, false);
+                        foreach (string file in Directory.GetFiles(groupDir))
+                            AddToolFile(file, group, result, false);
                     }
-
-                    foreach (string file in Directory.GetFiles(groupDir))
+                    else
                     {
-                        string ext = Path.GetExtension(file).ToLowerInvariant();
-                        if (ext != ".exe" && ext != ".cmd" && ext != ".bat" && ext != ".ps1" && ext != ".ct") continue;
-                        result.Add(ToolItem(Path.GetFileNameWithoutExtension(file), group, file, file, 1, "", ""));
+                        // 兼容用户自己新建的平铺工具目录：没有 01/02/03 分组时直接扫描一层。
+                        AddToolDirectory(groupDir, "直接扫描", result, true);
                     }
                 }
+
+                foreach (string file in Directory.GetFiles(toolsRoot))
+                    AddToolFile(file, "直接扫描", result, true);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Boot.Trace("scan tools fail " + ex.Message);
+            }
             return result;
         }
 
-        private static Dictionary<string, object> ToolItem(string name, string group, string path, string entry, int fileCount, string keys, string summary)
+        private static bool IsToolGroup(string name)
+        {
+            return Regex.IsMatch(name ?? "", @"^\s*\d{1,2}\s*[-_ ]");
+        }
+
+        private void AddToolDirectory(string dir, string group, List<Dictionary<string, object>> result, bool direct)
+        {
+            string entry = FindToolEntry(dir);
+            int count = 0;
+            try { count = Directory.GetFiles(dir, "*", System.IO.SearchOption.AllDirectories).Length; }
+            catch { }
+            if (entry.Length == 0 && count == 0) return;
+
+            string keys, summary;
+            ReadToolInfo(dir, out keys, out summary);
+            Dictionary<string, object> item = ToolItem(Path.GetFileName(dir), group, dir, entry, count, keys, summary, direct);
+            ApplyToolUpdate(item);
+            result.Add(item);
+        }
+
+        private static void ApplyToolUpdate(Dictionary<string, object> item)
+        {
+            string name = Convert.ToString(item["name"]);
+            if (name.IndexOf("worldsmith", StringComparison.OrdinalIgnoreCase) < 0) return;
+
+            string installed = VersionFrom(name);
+            string installedFile = Path.Combine(Convert.ToString(item["path"]), "版本.txt");
+            string versionLine = ReadFirstLine(installedFile);
+            Match installedMatch = Regex.Match(versionLine, @"v?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+)?", RegexOptions.IgnoreCase);
+            if (installedMatch.Success) installed = installedMatch.Value;
+
+            string buildLine = ReadFirstLine(Path.Combine(@"D:\下载\源码仓库\WorldSmith-MOD", "BUILD.txt"));
+            Match latestMatch = Regex.Match(buildLine, @"v?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+)?", RegexOptions.IgnoreCase);
+            if (!latestMatch.Success || string.Equals(installed, "—", StringComparison.OrdinalIgnoreCase)) return;
+
+            item["latestVersion"] = latestMatch.Value;
+            item["updateAvailable"] = CompareVersions(latestMatch.Value, installed) > 0;
+        }
+
+        private void AddToolFile(string file, string group, List<Dictionary<string, object>> result, bool direct)
+        {
+            string ext = Path.GetExtension(file).ToLowerInvariant();
+            if (ext != ".exe" && ext != ".cmd" && ext != ".bat" && ext != ".ps1" && ext != ".ct") return;
+            result.Add(ToolItem(Path.GetFileName(file), group, file, file, 1, "", "", direct));
+        }
+
+        private static Dictionary<string, object> ToolItem(string name, string group, string path, string entry, int fileCount, string keys, string summary, bool direct)
         {
             Dictionary<string, object> d = new Dictionary<string, object>();
             d["name"] = name;
@@ -1271,6 +1374,8 @@ namespace GTA6Launcher
             d["fileCount"] = fileCount;
             d["keys"] = keys ?? "";
             d["summary"] = summary ?? "";
+            d["direct"] = direct;
+            d["installable"] = direct || (group ?? "").StartsWith("01");
             return d;
         }
 
@@ -1281,7 +1386,7 @@ namespace GTA6Launcher
             try
             {
                 string text = "";
-                string[] names = { "说明.md", "说明.txt", "README.md", "readme.md", "Readme.md", "版本.txt" };
+                string[] names = { "说明.md", "说明.txt", "README.md", "README.txt", "readme.md", "Readme.md", "description.md", "description.txt", "版本.txt" };
                 foreach (string name in names)
                 {
                     string p = Path.Combine(dir, name);
@@ -1360,6 +1465,31 @@ namespace GTA6Launcher
             return "";
         }
 
+        private static string FindLayerExe(string dir)
+        {
+            string[] files;
+            try
+            {
+                files = Directory.GetFiles(dir, "*.exe", System.IO.SearchOption.TopDirectoryOnly);
+            }
+            catch { return ""; }
+
+            string fallback = "";
+            for (int i = 0; i < files.Length; i++)
+            {
+                string file = files[i];
+                string name = Path.GetFileName(file);
+                if (string.Equals(name, "larp-nerr.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(name, "darner.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(name, "victory.exe", StringComparison.OrdinalIgnoreCase)
+                    && File.Exists(Path.Combine(dir, "Foxhound.exe"))) continue;
+                if (name.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return file;
+                if (name.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return file;
+                if (fallback.Length == 0) fallback = file;
+            }
+            return fallback;
+        }
+
         private static string Desc(string key)
         {
             if (key == "larp") return "上游原版 · F9/F10 · X/S";
@@ -1368,6 +1498,8 @@ namespace GTA6Launcher
             if (key == "delusion") return "画质修正 · F9/F10 · X/S";
             if (key == "darner") return "测试版 · 控制台程序";
             if (key == "gimzzy") return "Gimzzy 包 · F9/F10 · 菜单";
+            if (key == "foxhound") return "Foxhound 启动器 · F1 设置";
+            if (key == "revictory") return "单文件兼容层 · 直接启动";
             return "兼容层 · 扫描目录";
         }
 
@@ -1379,6 +1511,8 @@ namespace GTA6Launcher
             if (key == "delusion") return "画质修正";
             if (key == "darner") return "测试版";
             if (key == "gimzzy") return "自带菜单";
+            if (key == "foxhound") return "Foxhound";
+            if (key == "revictory") return "单文件";
             return "兼容层";
         }
 
@@ -1390,6 +1524,8 @@ namespace GTA6Launcher
             if (key == "delusion") return "#b388ff";
             if (key == "darner") return "#ffc857";
             if (key == "gimzzy") return "#ff9f43";
+            if (key == "foxhound") return "#ff8a4c";
+            if (key == "revictory") return "#7dd3fc";
             return "#9a9aab";
         }
 
@@ -1401,6 +1537,8 @@ namespace GTA6Launcher
             if (family.StartsWith("DelusionFix")) return "DF";
             if (family.StartsWith("Darner")) return "D";
             if (family.StartsWith("Gimzzy")) return "G";
+            if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return "FH";
+            if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return "RV";
             return family.Length > 2 ? family.Substring(0, 2) : family;
         }
 
@@ -1412,6 +1550,8 @@ namespace GTA6Launcher
             if (family.StartsWith("DelusionFix")) return 40;
             if (family.StartsWith("Darner")) return 50;
             if (family.StartsWith("Gimzzy")) return 60;
+            if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return 70;
+            if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return 80;
             return 90;
         }
 
@@ -1423,6 +1563,8 @@ namespace GTA6Launcher
             if (family.StartsWith("DelusionFix")) return "delusion";
             if (family.StartsWith("Darner")) return "darner";
             if (family.StartsWith("Gimzzy")) return "gimzzy";
+            if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return "foxhound";
+            if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return "revictory";
             return family.ToLowerInvariant();
         }
 
@@ -1448,11 +1590,9 @@ namespace GTA6Launcher
                 {
                     string p = Path.Combine(dir, files[i]);
                     if (!File.Exists(p)) continue;
-                    string[] lines = File.ReadAllLines(p);
-                    for (int j = 0; j < lines.Length; j++)
+                    string s = ReadFirstLine(p);
+                    if (s.Length > 0)
                     {
-                        string s = lines[j].Trim();
-                        if (s.Length == 0) continue;
                         if (s.Length > 90) s = s.Substring(0, 90) + "…";
                         return s;
                     }
@@ -1460,6 +1600,101 @@ namespace GTA6Launcher
                 catch { }
             }
             return fallback;
+        }
+
+        private static string ReadFirstLine(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return "";
+                using (StreamReader sr = new StreamReader(path, Encoding.UTF8, true))
+                {
+                    string line;
+                    while ((line = sr.ReadLine()) != null)
+                    {
+                        line = line.Trim().TrimStart('\uFEFF');
+                        if (line.Length > 0) return line;
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        private static string ReadAllTextSafe(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return "";
+                return File.ReadAllText(path, Encoding.UTF8).TrimStart('\uFEFF');
+            }
+            catch { return ""; }
+        }
+
+        /// <summary>
+        /// 精确 build：优先读版本文件，其次从 BUILD.txt 里抓 built 时间和 commit；
+        /// 没有这些再退回 exe 文件版本，最后才用文件夹名里的版本。
+        /// </summary>
+        private static string BuildExact(string dir, string fallbackVersion)
+        {
+            string versionLine = ReadFirstLine(Path.Combine(dir, "version.txt"));
+            if (versionLine.Length > 0) return CompactBuild(versionLine);
+
+            string buildLine = ReadFirstLine(Path.Combine(dir, "BUILD.txt"));
+            string buildText = ReadAllTextSafe(Path.Combine(dir, "BUILD.txt"));
+            if (buildText.Length == 0)
+            {
+                buildLine = ReadFirstLine(Path.Combine(dir, @"bin\BUILD.txt"));
+                buildText = ReadAllTextSafe(Path.Combine(dir, @"bin\BUILD.txt"));
+            }
+            if (buildText.Length > 0)
+            {
+                Match commit = Regex.Match(buildText, @"(?:commit|checkout at commit)\s*[:=]?\s*([0-9a-fA-F]{7,40})", RegexOptions.IgnoreCase);
+                Match date = Regex.Match(buildText, @"\bbuilt\s+(\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2}:\d{2})?)", RegexOptions.IgnoreCase);
+                string commitText = commit.Success ? commit.Groups[1].Value.Substring(0, Math.Min(7, commit.Groups[1].Value.Length)) : "";
+                string dateText = date.Success ? date.Groups[1].Value : "";
+                if (dateText.Length > 0 || commitText.Length > 0)
+                {
+                    if (dateText.Length > 0 && commitText.Length > 0) return dateText + " · " + commitText;
+                    return dateText.Length > 0 ? dateText : "commit " + commitText;
+                }
+                string compact = CompactBuild(buildLine);
+                if (compact.Length > 0 && compact.Length <= 60) return compact;
+            }
+
+            string localVersion = ReadFirstLine(Path.Combine(dir, "版本.txt"));
+            if (localVersion.Length > 0) return CompactBuild(localVersion);
+
+            string exe = FindLayerExe(dir);
+            if (exe.Length > 0)
+            {
+                try
+                {
+                    FileVersionInfo vi = FileVersionInfo.GetVersionInfo(exe);
+                    string v = string.IsNullOrEmpty(vi.ProductVersion) ? vi.FileVersion : vi.ProductVersion;
+                    if (!string.IsNullOrEmpty(v)) return "v" + v.TrimStart('v', 'V');
+                }
+                catch { }
+            }
+
+            return string.IsNullOrEmpty(fallbackVersion) ? "—" : fallbackVersion;
+        }
+
+        private static string CompactBuild(string text)
+        {
+            text = (text ?? "").Trim().TrimStart('\uFEFF');
+            string[] prefixes = { "Darner ", "LARP ", "CNF-Larp-Nerr ", "CNF-Larp ", "DelusionFix ", "Gimzzy ", "Foxhound ", "ReVIctory " };
+            for (int i = 0; i < prefixes.Length; i++)
+            {
+                if (text.StartsWith(prefixes[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    string rest = text.Substring(prefixes[i].Length).Trim();
+                    if (rest.StartsWith("v", StringComparison.OrdinalIgnoreCase)) text = rest;
+                    break;
+                }
+            }
+            if (text.Length > 90) text = text.Substring(0, 90) + "…";
+            return text;
         }
 
         private string ResolveLayer(string layer)
@@ -1686,6 +1921,14 @@ namespace GTA6Launcher
                     CloseSoon();
                     return;
                 }
+                if (entry == "exe")
+                {
+                    string exe = FindLayerExe(dir);
+                    if (exe.Length == 0) { Toast("这个层没有找到可启动的 exe。"); return; }
+                    StartVisible(exe, dir);
+                    CloseSoon();
+                    return;
+                }
 
                 bool seriesS = entry == "s";
 
@@ -1760,6 +2003,19 @@ namespace GTA6Launcher
                 ProcessStartInfo psi = new ProcessStartInfo("explorer.exe");
                 psi.UseShellExecute = true;
                 psi.Arguments = "\"" + dir + "\"";
+                Process.Start(psi);
+            }
+            catch (Exception ex) { Toast("打开目录失败：" + ex.Message); }
+        }
+
+        private void OpenLayersRoot()
+        {
+            try
+            {
+                if (!Directory.Exists(victoryRoot)) { Toast("找不到这个兼容层目录。"); return; }
+                ProcessStartInfo psi = new ProcessStartInfo("explorer.exe");
+                psi.UseShellExecute = true;
+                psi.Arguments = "\"" + victoryRoot + "\"";
                 Process.Start(psi);
             }
             catch (Exception ex) { Toast("打开目录失败：" + ex.Message); }

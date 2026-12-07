@@ -239,7 +239,7 @@
   }
   .icon-btn:hover{background:rgba(255,255,255,.08);border-color:var(--line-strong)}
   .launcher-grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
-  .build-list{display:grid;gap:8px;max-height:500px;overflow:auto;padding-right:3px}
+  .build-list{display:grid;gap:8px;max-height:640px;overflow:auto;padding-right:3px;overscroll-behavior:contain}
   .build-row{
     position:relative;width:100%;display:flex;align-items:center;gap:11px;
     padding:10px 12px;border-radius:13px;border:1px solid rgba(255,255,255,.065);
@@ -269,8 +269,12 @@
   .build-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
   .build-name{display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap;overflow:hidden}
   .build-name strong{font-size:12.5px;font-weight:650;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis}
-  .build-version{font-size:10.5px;font-weight:600;color:var(--accent);letter-spacing:.01em;flex-shrink:0}
-  .build-desc{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .build-version{
+    font-size:10px;font-weight:700;color:var(--amber);letter-spacing:.02em;flex-shrink:0;
+    padding:1px 5px;border-radius:4px;background:rgba(255,200,87,.08);
+  }
+  .build-bottom{display:flex;align-items:center;gap:8px;min-width:0}
+  .build-desc{flex:1;min-width:0;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .build-meta{display:flex;align-items:center;gap:6px;font-size:9.5px;color:var(--muted);flex-shrink:0}
   .update-chip{
     display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;
@@ -514,6 +518,18 @@
   }
   .switch.on{background:rgba(92,225,162,.24);border-color:rgba(92,225,162,.35)}
   .switch.on::after{left:17px;background:var(--green)}
+  .lang-switch{
+    display:inline-flex;flex:0 0 auto;gap:2px;padding:3px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.045);
+  }
+  .lang-switch button{
+    border:0;border-radius:999px;background:transparent;color:var(--muted);
+    font:inherit;font-size:9.5px;line-height:1;padding:6px 10px;cursor:pointer;
+    transition:background .16s,color .16s;
+  }
+  .lang-switch button:hover{color:var(--text)}
+  .lang-switch button.active{background:rgba(65,230,255,.18);color:#bff6ff;box-shadow:inset 0 0 0 1px rgba(65,230,255,.22)}
+  .lang-switch button[data-lang="en"]{font-family:"Segoe UI",Arial,sans-serif}
   .value-pill{flex-shrink:0;font-size:9px;padding:3px 7px;border-radius:5px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);color:var(--muted);white-space:nowrap}
   .path-pill{
     flex-shrink:0;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -561,7 +577,10 @@
     padding:4px 8px;border-radius:6px;
     background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.055);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font:inherit;color:inherit;text-align:left;cursor:pointer;transition:.18s;
   }
+  .addressbar:hover{background:rgba(65,230,255,.09);border-color:rgba(65,230,255,.28)}
+  .addressbar:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .addressbar svg{width:10px;height:10px;stroke:var(--dim);fill:none;stroke-width:1.8;flex-shrink:0}
   .addressbar .path{overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
   .addressbar .sep{color:rgba(255,255,255,.18)}
@@ -640,6 +659,7 @@
   .bottombar{font-size:10.5px}
   .addressbar{font-size:10px}
   .tool-note{margin-top:6px;font-size:9.5px;line-height:1.5;color:var(--dim);padding:0 2px}
+  .tool-note strong{margin-right:4px}
   @media (max-width:1080px){
     .launcher-grid{grid-template-columns:minmax(0,1fr) 292px}
     .tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -691,8 +711,8 @@
   .side-card-sub,.monitor-row{font-size:12px}
   .page-head p{font-size:14px}
   h1{font-size:28px}
-  .build-list{max-height:640px;gap:10px}
-  .build-row{padding:14px 16px;gap:13px;border-radius:15px}
+  .build-list{max-height:640px;gap:4px}
+  .build-row{padding:6px 12px;gap:12px;border-radius:14px}
   .family-badge{width:46px;height:46px;flex:0 0 46px;font-size:13px;border-radius:13px}
   .build-name strong{font-size:16.5px}
   .build-version{font-size:13px}
@@ -867,7 +887,7 @@
         <span class="status-pill" id="monitorPill"><i class="pulse"></i>监控运行中</span>
       </div>
       <div class="top-actions">
-        <span class="version-chip" id="launcherVersion">v1.0</span>
+        <span class="version-chip" id="launcherVersion">v1.1</span>
         <button class="top-btn" id="checkUpdate">检查更新</button>
         <div class="win-controls" aria-label="窗口控制">
           <button id="winMin" type="button" title="最小化" aria-label="最小化">
@@ -889,7 +909,7 @@
         <div class="nav-group">
           <button class="nav-item active" data-view="launcher">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5 12 3l8 2.5v13L12 21l-8-2.5z"/><path d="M4 5.5 12 8l8-2.5M12 8v13"/></svg>
-            <span>启动器</span><span class="nav-count">6</span>
+            <span>启动器</span><span class="nav-count">0</span>
           </button>
           <button class="nav-item" data-view="tools">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6.5 3 3M5 19l4.5-4.5M13 4l7 7-2 2-7-7z"/><path d="m4 20 3-1 9.5-9.5-2-2L5 17z"/></svg>
@@ -914,7 +934,7 @@
 
         <div class="side-bottom">
           <div class="monitor-row"><span class="dot ready" id="monitorDot"></span><span>后台监控</span><strong id="monitorStatus">运行中</strong></div>
-          <div class="side-path" title="D:\Games\GAT6\victory">D:\Games\GAT6\victory</div>
+          <div class="side-path" title="正在读取兼容层目录">正在读取兼容层目录</div>
         </div>
       </aside>
 
@@ -926,7 +946,7 @@
             <div>
               <div class="eyebrow">Build Selector</div>
               <h1>选择兼容层</h1>
-              <p>从 victory 目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。</p>
+              <p id="layersHint">从当前兼容层目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。</p>
             </div>
             <div class="head-actions">
               <label class="search">
@@ -951,7 +971,7 @@
               <h1>工具与补丁</h1>
               <p>启动器会扫描工具目录，能识别的直接列出来；需要手动注入的放在下面，只代开，不替你点注入。</p>
             </div>
-            <div class="current-chip" id="toolsCurrent">当前：LARP v1.2.2</div>
+            <div class="current-chip" id="toolsCurrent">当前：—</div>
           </div>
           <div class="section-label" style="margin-top:2px"><span>可安装工具</span><span>工具目录扫描</span></div>
           <div class="tool-grid" id="toolGrid"></div>
@@ -1001,6 +1021,13 @@
                 <div class="setting-copy"><strong>关闭时最小化到托盘</strong><small>点关闭不退出，继续后台监控更新</small></div>
                 <button class="switch on" data-toggle aria-pressed="true" aria-label="关闭时最小化到托盘"></button>
               </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>界面语言</strong><small>切换中文 / English</small></div>
+                <div class="lang-switch" role="group" aria-label="界面语言">
+                  <button type="button" data-lang="zh" class="active">中文</button>
+                  <button type="button" data-lang="en">English</button>
+                </div>
+              </div>
             </div>
 
             <div class="settings-card">
@@ -1044,13 +1071,13 @@
                 <button class="switch on" data-toggle aria-pressed="true" aria-label="启动器红点"></button>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>检查频率</strong><small>后台监控 Release 与构建源</small></div>
+                <div class="setting-copy"><strong>检查更新频率</strong><small>后台监控 Release 与构建源</small></div>
                 <div class="dropdown" id="intervalDropdown" data-value="30">
                   <button class="dropdown-trigger" id="intervalTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
                     <span id="intervalLabel">30 秒</span>
                     <i class="dropdown-caret" aria-hidden="true"></i>
                   </button>
-                  <div class="dropdown-menu" id="intervalMenu" role="listbox" aria-label="检查频率">
+                  <div class="dropdown-menu" id="intervalMenu" role="listbox" aria-label="检查更新频率">
                     <button class="dropdown-option" type="button" data-value="0" role="option">实时</button>
                     <button class="dropdown-option selected" type="button" data-value="30" role="option">30 秒</button>
                     <button class="dropdown-option" type="button" data-value="60" role="option">1 分钟</button>
@@ -1069,15 +1096,15 @@
               <h3>目录与版本</h3>
               <div class="setting-row">
                 <div class="setting-copy"><strong>兼容层目录</strong><small>启动器只扫描这里的版本文件夹</small></div>
-                <button class="path-pill" id="layersPath" data-pick="layers" type="button" title="点击选择兼容层目录">victory\</button>
+                <button class="path-pill" id="layersPath" data-pick="layers" type="button" title="兼容层目录">victory\</button>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>工具目录</strong><small>工具与补丁不跟版本文件夹混在一起</small></div>
-                <button class="path-pill" id="toolsPath" data-pick="tools" type="button" title="点击选择工具目录">victory\工具\</button>
+                <div class="setting-copy"><strong>工具目录</strong><small>工具与补丁不要跟版本文件夹混在一起</small></div>
+                <button class="path-pill" id="toolsPath" data-pick="tools" type="button" title="工具目录">victory\工具\</button>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>版本命名</strong><small>文件夹显示版本号，详情显示精确 build</small></div>
-                <span class="value-pill">已启用</span>
+                <div class="setting-copy"><strong>版本号显示</strong><small>开启时显示版本号</small></div>
+                <button class="switch on" id="showVersionSwitch" type="button" aria-pressed="true" aria-label="版本号显示"></button>
               </div>
             </div>
           </div>
@@ -1087,12 +1114,12 @@
 
     <!-- ===== 底栏：地址栏 + 状态 ===== -->
     <footer class="bottombar">
-      <div class="addressbar" title="D:\Games\GAT6\victory">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-        <span class="path">D:\Games\GAT6\victory</span>
+      <button class="addressbar" id="addressbar" type="button" title="打开当前兼容层文件夹">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M9 10V7a4 4 0 0 1 7.5-2"/></svg>
+        <span class="path">读取中…</span>
         <span class="sep">/</span>
-        <span class="selection" id="footerSelection">LARP v1.2.0</span>
-      </div>
+        <span class="selection" id="footerSelection">—</span>
+      </button>
       <div class="bottom-meta">
         <span id="footerSize">默认窗口 61% × 65%</span><span>·</span>
         <span class="sample-text">启动器已连接</span>
@@ -1104,7 +1131,9 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-  let builds = Array.isArray(window.__HOST_LAYERS__) && window.__HOST_LAYERS__.length ? window.__HOST_LAYERS__ : [
+  let builds = Array.isArray(window.__HOST_LAYERS__) ? window.__HOST_LAYERS__ : [];
+  /*
+  [
     {
       id:'larp', family:'LARP', badge:'L', smallBadge:false, version:'v1.2.2',
       desc:'上游原版 · F9/F10 · X/S', tag:'上游原版',
@@ -1127,7 +1156,7 @@
       id:'gimzzy', family:'Gimzzy', badge:'G', smallBadge:false, version:'2.0.0',
       desc:'Gimzzy 包 · F9/F10 · 菜单', tag:'自带菜单',
       status:'就绪', statusKey:'ready', accent:'#ff9f43',
-      entry:'play.cmd', entries:[{id:'menu',label:'play.cmd',file:'play.cmd'}], build:'2026-12-06', size:'325.7 MB',
+      entry:'play.cmd', entries:[{id:'menu',label:'菜单',file:'play.cmd'}], build:'2026-12-06', size:'325.7 MB',
       hotkeys:[{key:'F9',label:'监控窗'},{key:'F10',label:'设置菜单'}],
       tools:['dlc','hdr'],
       note:'自带 Series X/S 与分辨率菜单；启动器会把选择转交给它的菜单。'
@@ -1169,6 +1198,7 @@
       note:'接入后按同一套扫描规则显示版本；现在只是入口占位，不会启动游戏。'
     }
   ];
+  */
 
   const toolCatalog = {
     worldsmith: {
@@ -1226,9 +1256,88 @@
     }
   };
 
-  const state = { selected:'cnf', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[] };
+  let savedShowVersion = true;
+  try { savedShowVersion = localStorage.getItem('gta6.launcher.showVersion') !== '0'; } catch (e) { }
+  const state = { selected:'', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[], layerRoot:'', toolRoot:'', interval:30, showVersion:savedShowVersion };
   const $ = (sel, root=document) => root.querySelector(sel);
   const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  function isEn(){ return i18nLang === 'en'; }
+  function L(zh, en){ return isEn() ? en : zh; }
+  function tr(text){
+    if (text == null) return '';
+    if (!isEn()) return String(text);
+    const out = i18nLookup(String(text).replace(/\s+/g, ' '));
+    return out == null ? String(text) : out;
+  }
+  function buildTitle(b){ return b ? (b.folder || b.family || '—') : '—'; }
+  function folderHasVersion(b){
+    const f = String(b && b.folder || '').toLowerCase();
+    const v = String(b && b.version || '').toLowerCase();
+    return !!v && v !== '—' && f.indexOf(v) >= 0;
+  }
+  function exactVersion(b){ return b ? (b.exactVersion || b.build || b.version || '—') : '—'; }
+  function entryFileLabel(entry){
+    const raw = entry && entry.file ? String(entry.file) : '';
+    const base = raw.split(/[\\/]/).pop() || '';
+    return base ? base.replace(/\.(cmd|bat|ps1)$/i, '') : '—';
+  }
+  function toolTitle(name){
+    const raw = String(name || '');
+    if (!isEn()) return raw;
+    const rules = [
+      [/worldsmith/i, 'WorldSmith Trainer'],
+      [/dlc|解锁/i, 'DLC Unlock Patch'],
+      [/hdr/i, 'HDR10 Toggle'],
+      [/l\s*&\s*d|l＆d|人物替换/i, 'L&D Character Swap'],
+      [/vcpd|警务/i, 'VCPD Police Tablet'],
+      [/cptn/i, 'CptnTrainer'],
+      [/gta6master/i, 'gta6master'],
+      [/travers/i, 'Travers'],
+      [/vicex/i, 'ViceX Trainer'],
+      [/cheat|ce表|ce 表/i, 'Cheat Engine Table']
+    ];
+    for (let i = 0; i < rules.length; i++) if (rules[i][0].test(raw)) return rules[i][1];
+    return raw;
+  }
+  function toolGroupLabel(group){
+    const g = String(group || '');
+    if (g.indexOf('01') === 0) return L('01-启动器可安装', '01-Installable');
+    if (g.indexOf('02') === 0) return L('02-必须手动打开', '02-Manual');
+    if (g.indexOf('03') === 0) return L('03-外部工具', '03-External');
+    if (g === '直接扫描') return L('直接扫描', 'Direct scan');
+    return g;
+  }
+
+  function renderUpdateStatus(){
+    const updates = builds.filter(b => b.updateAvailable);
+    const updateText = $('#updateText');
+    const updateSub = $('#updateSub');
+    const updateDot = $('#updateDot');
+    if (updateText) updateText.textContent = updates.length ? L(`有 ${updates.length} 个新版`, `${updates.length} updates available`) : L('已是最新', 'Up to date');
+    if (updateSub) updateSub.textContent = updates.length
+      ? updates.map(b => `${buildTitle(b)} ${b.latestVersion}`).join(' · ')
+      : L(`${builds.length} 个构建已同步`, `${builds.length} builds synced`);
+    if (updateDot) updateDot.className = 'dot ' + (updates.length ? 'test' : 'ready');
+  }
+
+  function renderMonitorStatus(){
+    const interval = Number(state.interval);
+    const off = interval < 0;
+    const realtime = interval === 0;
+    const pill = $('#monitorPill');
+    if (pill) {
+      pill.classList.toggle('off', off);
+      pill.innerHTML = `<i class="pulse"></i>${off ? L('监控已关闭', 'Monitoring off') : (realtime ? L('实时监控中', 'Live monitoring') : L('监控运行中', 'Monitoring'))}`;
+    }
+    const ms = $('#monitorStatus');
+    if (ms) {
+      ms.textContent = off ? L('已关闭', 'Closed') : (realtime ? L('实时', 'Live') : L('运行中', 'Running'));
+      ms.classList.toggle('off', off);
+    }
+    const md = $('#monitorDot');
+    if (md) md.classList.toggle('off', off);
+  }
 
   function hostPost(msg){
     if (window.chrome && window.chrome.webview) {
@@ -1239,23 +1348,15 @@
   }
 
   window.setLayers = function(list){
-    if (!Array.isArray(list) || !list.length) return;
+    if (!Array.isArray(list)) return;
     builds = list;
     if (!builds.some(b => b.id === state.selected)) {
       const def = builds.find(b => b.isDefault) || builds[0];
-      state.selected = def.id;
+      state.selected = def ? def.id : '';
     }
-    const updates = builds.filter(b => b.updateAvailable);
     const navCount = document.querySelector('.nav-count');
     if (navCount) navCount.textContent = builds.length;
-    const updateText = $('#updateText');
-    const updateSub = $('#updateSub');
-    const updateDot = $('#updateDot');
-    if (updateText) updateText.textContent = updates.length ? `有 ${updates.length} 个新版` : '已是最新';
-    if (updateSub) updateSub.textContent = updates.length
-      ? updates.map(b => `${b.family} ${b.latestVersion}`).join(' · ')
-      : `${builds.length} 个构建已同步`;
-    if (updateDot) updateDot.className = 'dot ' + (updates.length ? 'test' : 'ready');
+    renderUpdateStatus();
     renderBuildList();
     renderDetail();
     renderVersions();
@@ -1274,7 +1375,7 @@
   let launcherUpdate = { available:false, latest:'' };
   window.setLauncherVersion = function(version){
     const chip = $('#launcherVersion');
-    if (chip) chip.textContent = 'v' + String(version || '1.0');
+    if (chip) chip.textContent = 'v' + String(version || '1.1');
   };
   window.setLauncherUpdate = function(data){
     data = data || {};
@@ -1325,6 +1426,7 @@
 
   function setIntervalValue(value){
     const key = String(value);
+    state.interval = Number(key);
     const dropdown = $('#intervalDropdown');
     const label = $('#intervalLabel');
     if (dropdown) dropdown.dataset.value = key;
@@ -1332,28 +1434,37 @@
     $$('#intervalMenu .dropdown-option').forEach(opt => {
       opt.classList.toggle('selected', opt.dataset.value === key);
     });
+    renderMonitorStatus();
   }
 
-  window.setPaths = function(layers, tools, interval){
+  function updateLayerHint(){
+    const el = $('#layersHint');
+    if (!el) return;
+    const raw = String(state.layerRoot || '');
+    const trimmed = raw.replace(/[\\\/]+$/, '');
+    const name = trimmed ? trimmed.split(/[\\\/]/).pop() : L('当前', 'the selected');
+    el.textContent = isEn()
+      ? `Reads builds from the ${name} folder. Pick one to launch its branch; tools mount by compatibility and never touch the game files.`
+      : `从 ${name} 目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。`;
+    el.title = raw;
+  }
+
+  window.setPaths = function(layers, tools, interval, lang){
+    state.layerRoot = layers || '';
+    state.toolRoot = tools || '';
     const lp = $('#layersPath');
     const tp = $('#toolsPath');
-    if (lp) { lp.textContent = layers || '选择文件夹'; lp.title = layers || '点击选择兼容层目录'; }
-    if (tp) { tp.textContent = tools || '选择文件夹'; tp.title = tools || '点击选择工具目录'; }
+    if (lp) { lp.textContent = layers || '选择文件夹'; lp.title = layers || '兼容层目录'; }
+    if (tp) { tp.textContent = tools || '选择文件夹'; tp.title = tools || '工具目录'; }
+    $$('.side-path').forEach(el => { el.textContent = layers || ''; el.title = layers || ''; });
+    const addr = document.querySelector('.addressbar');
+    const addrPath = addr ? addr.querySelector('.path') : null;
+    if (addrPath) addrPath.textContent = layers || '';
+    if (addr) addr.title = layers || '';
     if (interval !== undefined && interval !== null) setIntervalValue(interval);
-    const off = Number(interval) < 0;
-    const realtime = Number(interval) === 0;
-    const pill = $('#monitorPill');
-    if (pill) {
-      pill.classList.toggle('off', off);
-      pill.innerHTML = `<i class="pulse"></i>${off ? '监控已关闭' : (realtime ? '实时监控中' : '监控运行中')}`;
-    }
-    const ms = $('#monitorStatus');
-    if (ms) {
-      ms.textContent = off ? '已关闭' : (realtime ? '实时' : '运行中');
-      ms.classList.toggle('off', off);
-    }
-    const md = $('#monitorDot');
-    if (md) md.classList.toggle('off', off);
+    if (lang === 'zh' || lang === 'en') setLanguage(lang, false);
+    updateLayerHint();
+    renderMonitorStatus();
   };
 
   if (window.chrome && window.chrome.webview) {
@@ -1365,7 +1476,7 @@
         if (state.view === 'tools') renderToolsView();
       }
       if (data.cmd === 'windowSize') window.setWindowSize(data.w, data.h);
-      if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval);
+      if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval, data.lang);
       if (data.cmd === 'launcherVersion') window.setLauncherVersion(data.version);
       if (data.cmd === 'launcherUpdate') window.setLauncherUpdate(data);
       if (data.cmd === 'tools') { state.toolItems = data.list || []; if (state.view === 'tools') renderToolsView(); }
@@ -1373,7 +1484,7 @@
     });
   }
 
-  function getSelected(){ return builds.find(b => b.id === state.selected) || builds[0]; }
+  function getSelected(){ return builds.find(b => b.id === state.selected) || builds[0] || null; }
   function getEntry(b){
     if (!b.entries || !b.entries.length) return { id:'none', label:'待接入', file:'—' };
     const picked = state.entries[b.id];
@@ -1396,18 +1507,15 @@
     return match ? (items.find(t => match.test(String(t.name || ''))) || null) : null;
   }
 
-  function toolHint(id, t){
-    const local = localToolFor(id);
-    const source = String(t.sub || '');
-    const found = source.match(/\bF(?:[1-9]|1[0-2])\b/ig) || [];
-    let keys = Array.from(new Set(found.map(k => k.toUpperCase()))).join(' / ');
-    if (!keys && local && local.keys) keys = String(local.keys);
-    const summary = local && local.summary ? local.summary : (t.sub || '');
-    return `${keys ? keys : '无热键'} · ${summary}`;
+  function toolHint(local){
+    const parts = [];
+    if (local && local.keys) parts.push(tr(String(local.keys)));
+    if (local && local.summary) parts.push(tr(String(local.summary)));
+    return parts.join(' · ');
   }
 
   function statusMarkup(b){
-    return `<span class="dot ${b.statusKey}"></span><span>${b.status}</span>`;
+    return `<span class="dot ${b.statusKey}"></span><span>${tr(b.status)}</span>`;
   }
 
   function renderBuildList(){
@@ -1415,25 +1523,35 @@
     const q = state.search.trim().toLowerCase();
     const filtered = builds.filter(b => {
       if (!q) return true;
-      return `${b.family} ${b.version} ${b.desc} ${b.tag} ${b.status}`.toLowerCase().includes(q);
+      return `${b.folder || ''} ${b.family} ${b.version} ${b.desc} ${b.tag} ${b.status}`.toLowerCase().includes(q);
     });
 
+    if (!builds.length){
+      list.innerHTML = `<div class="empty">${escHtml(L('当前兼容层目录没有扫描到构建。', 'No builds found in the selected compatibility folder.'))}</div>`;
+      return;
+    }
     if (!filtered.length){
-      list.innerHTML = `<div class="empty">没有匹配的构建。换个关键词，或点“重新扫描”。</div>`;
+      list.innerHTML = `<div class="empty">${escHtml(L('没有匹配的构建。换个关键词，或点“重新扫描”。', 'No matching builds. Try another keyword or click Rescan.'))}</div>`;
       return;
     }
 
-    list.innerHTML = filtered.map(b => `
+    list.innerHTML = filtered.map(b => {
+      const versionChip = (state.showVersion && b.version && b.version !== '—') ? `<span class="build-version">${escHtml(b.version)}</span>` : '';
+      return `
       <button class="build-row ${b.id === state.selected ? 'active' : ''}" style="--accent:${b.accent}" data-build="${b.id}" type="button">
         <span class="family-badge ${b.smallBadge ? 'small-text' : ''}">${b.badge}</span>
         <span class="build-main">
-          <span class="build-name"><strong>${b.family}</strong><span class="build-version">${b.version}</span></span>
-          <span class="build-desc">${b.desc}</span>
+          <span class="build-name"><strong>${escHtml(buildTitle(b))}</strong></span>
+          <span class="build-bottom">
+            <span class="build-desc">${escHtml(tr(b.desc))}</span>
+            ${versionChip}
+          </span>
         </span>
-        <span class="build-meta">${b.updateAvailable ? `<span class="update-chip">新版 ${b.latestVersion}</span>` : ''}${statusMarkup(b)}</span>
+        <span class="build-meta">${b.updateAvailable ? `<span class="update-chip">${escHtml(L('新版 ', 'New '))}${escHtml(b.latestVersion)}</span>` : ''}${statusMarkup(b)}</span>
         <span class="chev">›</span>
       </button>
-    `).join('');
+    `;
+    }).join('');
 
     $$('[data-build]', list).forEach(el => {
       el.addEventListener('click', () => selectBuild(el.dataset.build));
@@ -1442,64 +1560,80 @@
 
   function renderDetail(){
     const b = getSelected();
-    const selectedEntry = getEntry(b);
     const panel = $('#detailPanel');
+    if (!b){
+      panel.style.removeProperty('--accent');
+      panel.innerHTML = `<div class="empty" style="margin:24px 0">${escHtml(L('当前兼容层目录没有构建。先在设置里选择包含兼容层的文件夹，或点“重新扫描”。', 'No builds in the selected compatibility folder. Choose a folder with builds in Settings, or click Rescan.'))}</div>`;
+      const fs = $('#footerSelection');
+      if (fs) fs.textContent = '—';
+      const tc = $('#toolsCurrent');
+      if (tc) tc.innerHTML = `${escHtml(L('当前：', 'Current: '))}<strong>—</strong>`;
+      if (state.view === 'tools') renderToolsView();
+      return;
+    }
+    const selectedEntry = getEntry(b);
     panel.style.setProperty('--accent', b.accent);
 
-    const toolRows = b.tools.length
-      ? b.tools.map(id => {
-          const t = toolCatalog[id];
+    const detailTools = b.tools.map(id => {
+      const t = toolCatalog[id];
+      const local = localToolFor(id);
+      return (t && local) ? { id:id, t:t, local:local } : null;
+    }).filter(Boolean);
+    const toolRows = detailTools.length
+      ? detailTools.map(row => {
+          const t = row.t;
           const on = t.kind === 'toggle' && !!state.hdr[b.id];
           return `
             <div class="tool-row" style="--accent:${t.accent}">
               <span class="tool-icon">${t.badge}</span>
-              <span class="tool-copy"><strong>${t.name}</strong><small>${escHtml(toolHint(id, t))}</small></span>
-              <span class="tool-chip ${on ? '' : 'pending'}">${t.kind === 'toggle' ? (on ? '已开启' : '可开启') : '可安装'}</span>
-              <button class="mini-btn" data-tool="${id}" type="button">${t.kind === 'toggle' ? (on ? '关闭' : '开启') : '管理'}</button>
+              <span class="tool-copy"><strong>${escHtml(row.local.name || tr(t.name))}</strong><small>${escHtml(toolHint(row.local))}</small></span>
+              <span class="tool-chip ${on ? '' : 'pending'}">${escHtml(t.kind === 'toggle' ? (on ? L('已开启', 'On') : L('可开启', 'Available')) : L('可安装', 'Installable'))}</span>
+              <button class="mini-btn" data-tool="${row.id}" type="button">${escHtml(t.kind === 'toggle' ? (on ? L('关闭 HDR10', 'Disable HDR10') : L('开启 HDR10', 'Enable HDR10')) : L('管理', 'Manage'))}</button>
             </div>`;
         }).join('')
-      : `<div class="tool-empty">接入原仓库构建后再配置工具</div>`;
-    const swapNote = b.id !== 'original' && !b.tools.includes('swap')
-      ? `<div class="tool-note">L&amp;D 人物替换仅支持 CNF / Darner / Nerr；当前 ${b.family} 不挂载。</div>`
+      : `<div class="tool-empty">${escHtml(L('当前工具目录没有扫描到这个构建可用的工具。', 'No tools for this build were found in the selected tools folder.'))}</div>`;
+    const swapNote = b.id !== 'original' && detailTools.length && !detailTools.some(row => row.id === 'swap')
+      ? `<div class="tool-note">${escHtml(L(`L&D 人物替换仅支持 CNF / Darner / Nerr；当前 ${b.family} 不挂载。`, `L&D Character Swap supports CNF / Darner / Nerr only; not mounted for ${b.family}.`))}</div>`
       : '';
-    const hdrNote = b.id !== 'original' && !b.tools.includes('hdr')
-      ? `<div class="tool-note">HDR10 仅支持 LARP / Gimzzy / DelusionFix / Nerr；当前 ${b.family} 的程序不带 HDR 开关。</div>`
+    const hdrNote = b.id !== 'original' && detailTools.length && !detailTools.some(row => row.id === 'hdr')
+      ? `<div class="tool-note">${escHtml(L(`HDR10 仅支持 LARP / Gimzzy / DelusionFix / Nerr；当前 ${b.family} 的程序不带 HDR 开关。`, `HDR10 supports LARP / Gimzzy / DelusionFix / Nerr only; the ${b.family} build has no HDR switch.`))}</div>`
       : '';
 
     const disabled = b.id === 'original';
     const statusClass = b.statusKey === 'ready' ? '' : b.statusKey;
     const hotkeyMarkup = b.hotkeys.length
-      ? `<div class="hotkey-row"><span class="hotkey-label">游戏内热键</span>${b.hotkeys.map(h => `<span class="keycap"><kbd>${h.key}</kbd><span>${h.label}</span></span>`).join('')}</div>`
-      : `<div class="hotkey-row muted">${b.id === 'original' ? '接入后标注热键' : '热键以包内说明为准'}</div>`;
+      ? `<div class="hotkey-row"><span class="hotkey-label">${escHtml(L('游戏内热键', 'In-game hotkeys'))}</span>${b.hotkeys.map(h => `<span class="keycap"><kbd>${h.key}</kbd><span>${escHtml(tr(h.label))}</span></span>`).join('')}</div>`
+      : `<div class="hotkey-row muted">${escHtml(b.id === 'original' ? L('接入后标注热键', 'Hotkeys will be listed after integration') : L('热键以包内说明为准', 'See the package notes for hotkeys'))}</div>`;
 
+    const headerVersion = folderHasVersion(b) ? tr(b.tag) : `${b.version} · ${tr(b.tag)}`;
     panel.innerHTML = `
       <div class="detail-head">
         <div class="detail-top-line">
-          <span class="detail-label">当前选择</span>
+          <span class="detail-label">${escHtml(L('当前选择', 'Current selection'))}</span>
           <span class="detail-status ${statusClass}">${statusMarkup(b)}</span>
         </div>
         <div class="detail-title">
           <span class="detail-mark ${b.smallBadge ? 'small-text' : ''}">${b.badge}</span>
           <div>
-            <h2>${b.family}</h2>
-            <div class="detail-version">${b.version} · ${b.tag}</div>
+            <h2>${escHtml(buildTitle(b))}</h2>
+            <div class="detail-version">${escHtml(headerVersion)}</div>
           </div>
         </div>
-        ${b.updateAvailable ? `<div class="update-banner"><span>本地仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}</span><button id="updateBtn" type="button">更新到此版本</button></div>` : ''}
+        ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(L(`本地仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}`, `New ${b.latestVersion} in the local repo; installed ${b.version}`))}</span><button id="updateBtn" type="button">${escHtml(L('更新到此版本', 'Update to this build'))}</button></div>` : ''}
         ${hotkeyMarkup}
       </div>
 
       <div class="meta-grid two">
-        <div class="meta-item"><span>精确版本</span><strong title="${b.build}">${b.build}</strong></div>
-        <div class="meta-item"><span>启动入口</span>
+        <div class="meta-item"><span>${escHtml(L('精确版本', 'Exact build'))}</span><strong title="${escHtml(b.buildDetail || b.build || '')}">${escHtml(exactVersion(b))}</strong></div>
+        <div class="meta-item"><span>${escHtml(L('启动入口', 'Launch entry'))}</span>
           <div class="entry-picker ${b.entries.length ? '' : 'disabled'}" id="entryPicker">
             <button class="entry-trigger" id="entryTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" ${b.entries.length ? '' : 'disabled'}>
-              <span id="entryLabel">${b.entries.length ? selectedEntry.label : '待接入'}</span>
+              <span id="entryLabel">${b.entries.length ? escHtml(entryFileLabel(selectedEntry)) : escHtml(L('待接入', 'Not connected'))}</span>
               <i class="entry-caret" aria-hidden="true"></i>
             </button>
-            <div class="entry-menu" id="entryMenu" role="listbox" aria-label="启动入口">
+            <div class="entry-menu" id="entryMenu" role="listbox" aria-label="${escHtml(L('启动入口', 'Launch entry'))}">
               ${b.entries.length
-                ? b.entries.map(e => `<button class="entry-option ${e.id === selectedEntry.id ? 'selected' : ''}" type="button" data-value="${e.id}" role="option">${e.label}</button>`).join('')
+                ? b.entries.map(e => `<button class="entry-option ${e.id === selectedEntry.id ? 'selected' : ''}" type="button" data-value="${e.id}" role="option">${escHtml(entryFileLabel(e))}</button>`).join('')
                 : ''}
             </div>
           </div>
@@ -1509,15 +1643,15 @@
       <div class="action-row">
         <button class="launch-btn ${disabled ? 'disabled' : ''}" id="launchBtn" type="button" ${disabled ? 'aria-disabled="true"' : ''}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-          <span>${disabled ? '待接入原仓库构建' : `启动 ${b.family}`}</span>
+          <span>${escHtml(disabled ? L('待接入原仓库构建', 'Upstream build not connected') : L(`启动 ${b.family}`, `Launch ${b.family}`))}</span>
         </button>
-        <button class="folder-btn" id="openDirBtn" type="button" title="打开版本目录" aria-label="打开版本目录">
+        <button class="folder-btn" id="openDirBtn" type="button" title="${escHtml(L('打开版本目录', 'Open build folder'))}" aria-label="${escHtml(L('打开版本目录', 'Open build folder'))}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/><path d="M3 9h18"/></svg>
         </button>
       </div>
 
       <div class="tool-section">
-        <div class="section-label"><span>工具与补丁</span><span>${b.tools.length ? b.tools.length + ' 项可用' : '待接入'}</span></div>
+        <div class="section-label"><span>${escHtml(L('工具与补丁', 'Tools & Patches'))}</span><span>${escHtml(detailTools.length ? L(`${detailTools.length} 项可用`, `${detailTools.length} available`) : L('未扫描到', 'None scanned'))}</span></div>
         ${toolRows}
         ${swapNote}
         ${hdrNote}
@@ -1541,27 +1675,27 @@
       renderDetail();
     });
     $('#launchBtn')?.addEventListener('click', () => {
-      if (disabled) { showToast('原仓库入口还没接入；先在六家里选一个。'); return; }
+      if (disabled) { showToast(L('原仓库入口还没接入；先在六家里选一个。', 'The upstream entry is not connected yet; pick one of the six builds first.')); return; }
       if (!hostPost({cmd:'launch', layer:b.id, entry:selectedEntry.id})) {
-        showToast('请从 GTA6 启动器打开本页面。');
+        showToast(L('请从 GTA6 启动器打开本页面。', 'Open this page from the GTA6 Launcher.'));
       }
     });
     $('#openDirBtn')?.addEventListener('click', () => {
       if (!hostPost({cmd:'open', layer:b.id})) {
-        showToast(`请从 GTA6 启动器打开 ${b.family} 的版本目录。`);
+        showToast(L(`请从 GTA6 启动器打开 ${b.family} 的版本目录。`, `Open the ${b.family} build folder from the GTA6 Launcher.`));
       }
     });
     $('#updateBtn')?.addEventListener('click', () => {
       if (!hostPost({cmd:'update', layer:b.id})) {
-        showToast('请从 GTA6 启动器执行更新。');
+        showToast(L('请从 GTA6 启动器执行更新。', 'Run the update from the GTA6 Launcher.'));
       }
     });
     $$('[data-tool]', panel).forEach(el => {
       el.addEventListener('click', () => installTool(el.dataset.tool));
     });
 
-    $('#footerSelection').textContent = `${b.family} ${b.version}`;
-    $('#toolsCurrent').innerHTML = `当前：<strong>${b.family} ${b.version}</strong>`;
+    $('#footerSelection').textContent = buildTitle(b);
+    $('#toolsCurrent').innerHTML = `${escHtml(L('当前：', 'Current: '))}<strong>${escHtml(buildTitle(b))}</strong>`;
     if (state.view === 'tools') renderToolsView();
   }
 
@@ -1573,7 +1707,9 @@
 
   function renderToolsView(){
     const current = getSelected();
-    $('#toolsCurrent').innerHTML = `当前：<strong>${current.family} ${current.version}</strong>`;
+    const currentLabel = current ? buildTitle(current) : L('未选择', 'None');
+    const currentChip = $('#toolsCurrent');
+    if (currentChip) currentChip.innerHTML = `${escHtml(L('当前：', 'Current: '))}<strong>${escHtml(currentLabel)}</strong>`;
 
     const grid = $('#toolGrid');
     const manual = $('#manualGrid');
@@ -1582,9 +1718,9 @@
     const escTool = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     const findTool = (name) => {
       const n = String(name || '').toLowerCase();
-      if (n.includes('worldsmith')) return toolCatalog.worldsmith;
-      if (n.includes('l&d') || n.includes('l＆d')) return toolCatalog.swap;
-      if (n.includes('dlc')) return toolCatalog.dlc;
+      if (n.includes('worldsmith') || n.includes('修改器')) return toolCatalog.worldsmith;
+      if (n.includes('l&d') || n.includes('l＆d') || n.includes('人物替换')) return toolCatalog.swap;
+      if (n.includes('dlc') || n.includes('解锁')) return toolCatalog.dlc;
       if (n.includes('hdr')) return toolCatalog.hdr;
       return null;
     };
@@ -1607,40 +1743,41 @@
       for (let i = 0; i < String(name).length; i++) h = (h * 31 + String(name).charCodeAt(i)) >>> 0;
       return colors[h % colors.length];
     };
+    const baseName = (path) => String(path || '').split(/[\\/]/).pop() || '';
 
     const local = Array.isArray(state.toolItems) ? state.toolItems : [];
-    const installItems = local.filter(t => String(t.group || '').startsWith('01'));
-    const manualItems = local.filter(t => !String(t.group || '').startsWith('01'));
+    const installItems = local.filter(t => t.installable !== false);
+    const manualItems = local.filter(t => t.installable === false);
 
     const cardFor = (item, isManual) => {
       const known = isManual ? findManual(item.name) : findTool(item.name);
-      const title = item.name || (known && known.name) || '未命名工具';
+      const title = String(item.name || '').trim() || L('未命名工具', 'Unnamed tool');
       const badge = (known && known.badge) || initials(title);
       const accent = (known && known.accent) || accentFor(title);
-      const knownKeyMatch = known ? (String(known.sub || '').match(/\bF(?:[1-9]|1[0-2])\b/ig) || []) : [];
-      const keyText = knownKeyMatch.length
-        ? Array.from(new Set(knownKeyMatch.map(k => k.toUpperCase()))).join(' / ')
-        : (item.keys ? String(item.keys) : '');
-      const summaryText = item.summary ? String(item.summary) : '';
-      const sub = summaryText
-        ? (keyText ? keyText + ' · ' : '') + summaryText
-        : ((known && known.sub) || `${item.group || '工具'}${item.entry ? ' · ' + String(item.entry).split(/[\\/]/).pop() : ''}`);
-      const desc = (known && known.desc) || summaryText || `从工具目录扫描到，共 ${Number(item.fileCount || 0)} 个文件。`;
+      const summaryText = item.summary ? tr(String(item.summary).trim()) : '';
+      const subParts = [];
+      if (item.group) subParts.push(toolGroupLabel(item.group));
+      if (item.entry) subParts.push(entryFileLabel({ file:item.entry }));
+      const sub = subParts.join(' · ');
+      const desc = summaryText;
       let chips = '';
       if (isManual) {
-        chips = '<span class="compat-chip">手动注入</span><span class="compat-chip">启动器只代开</span>';
+        chips = `<span class="compat-chip">${escTool(L('手动注入', 'Manual injection'))}</span><span class="compat-chip">${escTool(L('启动器只代开', 'Launcher opens only'))}</span>`;
       } else if (known && known.compat) {
         chips = known.compat.map(id => builds.find(b => b.id === id)).filter(Boolean)
-          .map(b => `<span class="compat-chip">${b.family}</span>`).join('') + '<span class="compat-chip">本地扫描</span>';
+          .map(b => `<span class="compat-chip">${escTool(b.family)}</span>`).join('') + `<span class="compat-chip">${escTool(L('本地扫描', 'Local scan'))}</span>`;
       } else {
-        chips = `<span class="compat-chip">${current.family}</span><span class="compat-chip">本地扫描</span>`;
+        chips = `<span class="compat-chip">${escTool(current ? current.family : L('未选择', 'None'))}</span><span class="compat-chip">${escTool(L('本地扫描', 'Local scan'))}</span>`;
+      }
+      if (item.updateAvailable) {
+        chips += `<span class="update-chip">${escTool(L('新版 ', 'New ') + (item.latestVersion || ''))}</span>`;
       }
       const button = isManual
-        ? (item.entry ? '打开工具' : '打开工具目录')
-        : '打开工具目录';
+        ? (item.entry ? L('打开工具', 'Open tool') : L('打开工具目录', 'Open tools folder'))
+        : L('打开工具目录', 'Open tools folder');
       const note = isManual
-        ? '手动注入 · 启动器只代开 · 不自动装'
-        : `来自工具目录 · ${item.group || ''}`;
+        ? L('手动注入 · 启动器只代开 · 不自动装', 'Manual injection · launcher opens only · no auto-install')
+        : L(`来自工具目录 · ${toolGroupLabel(item.group)}`, `From tools folder · ${toolGroupLabel(item.group)}`);
       return `
         <article class="tool-card" style="--accent:${accent}">
           <div class="tool-card-head">
@@ -1653,114 +1790,72 @@
           <p>${escTool(desc)}</p>
           <div class="compat-list">${chips}</div>
           <footer>
-            <button class="tool-install" data-open-tool="${escTool(item.path || '')}" type="button">${button}</button>
+            <button class="tool-install" data-open-tool="${escTool(item.path || '')}" type="button">${escTool(button)}</button>
             <div class="tool-install-note">${escTool(note)}</div>
           </footer>
         </article>`;
     };
 
-    if (!local.length) {
-      grid.innerHTML = Object.entries(toolCatalog).map(([id, t]) => {
-        const supported = t.compat.includes(current.id);
-        const disabled = !supported || current.id === 'original';
-        const on = t.kind === 'toggle' && !!state.hdr[current.id];
-        const compatNames = builds.filter(b => t.compat.includes(b.id)).map(b => b.family);
-        const action = current.id === 'original'
-          ? '原仓库待接入'
-          : supported
-            ? (t.kind === 'toggle' ? (on ? '关闭 HDR10' : '开启 HDR10') : '安装到当前选择')
-            : '当前包不兼容';
-        const note = t.kind === 'toggle'
-          ? '生成独立入口 · 不改原启动脚本'
-          : '不写进游戏本体 · 只改当前版本目录';
-        return `
-          <article class="tool-card" style="--accent:${t.accent}">
-            <div class="tool-card-head">
-              <span class="tool-badge">${t.badge}</span>
-              <div>
-                <h3>${t.name}</h3>
-                <div class="tool-sub">${t.sub}</div>
-              </div>
-            </div>
-            <p>${t.desc}</p>
-            <div class="compat-list">${compatNames.map(n => `<span class="compat-chip">${n}</span>`).join('')}</div>
-            <footer>
-              <button class="tool-install" data-install="${id}" type="button" ${disabled ? 'disabled' : ''}>
-                ${action}
-              </button>
-              <div class="tool-install-note">${note}</div>
-            </footer>
-          </article>`;
-      }).join('');
-
-      $$('[data-install]', grid).forEach(el => {
-        el.addEventListener('click', () => installTool(el.dataset.install));
-      });
-
-      manual.innerHTML = Object.entries(manualCatalog).map(([id, t]) => `
-        <article class="tool-card" style="--accent:${t.accent}">
-          <div class="tool-card-head">
-            <span class="tool-badge">${t.badge}</span>
-            <div>
-              <h3>${t.name}</h3>
-              <div class="tool-sub">${t.sub}</div>
-            </div>
-          </div>
-          <p>${t.desc}</p>
-          <div class="compat-list"><span class="compat-chip">手动打开</span><span class="compat-chip">不能自动注入</span></div>
-          <footer>
-            <button class="tool-install" data-manual="${id}" type="button">打开 ${t.name}</button>
-            <div class="tool-install-note">启动器只代开 · 不自动注入</div>
-          </footer>
-        </article>`).join('');
-
-      $$('[data-manual]', manual).forEach(el => {
-        el.addEventListener('click', () => {
-          const t = manualCatalog[el.dataset.manual];
-          showToast(`正式版只会打开 ${t.name}，不会替你点注入。`);
-        });
-      });
-      return;
-    }
+    const emptyCard = (text, icon) => `
+      <div class="tool-empty" style="padding:22px 12px;line-height:1.7">
+        <div style="font-size:22px;margin-bottom:6px;color:var(--dim)">${icon}</div>
+        <div>${escTool(text)}</div>
+        <button class="tool-install" data-open-tools="1" type="button" style="max-width:220px;margin:12px auto 0">${escTool(L('打开工具目录', 'Open tools folder'))}</button>
+      </div>`;
 
     grid.innerHTML = installItems.map(item => cardFor(item, false)).join('')
-      || '<div class="tool-empty">01-启动器可安装 里还没有识别到工具。</div>';
+      || emptyCard(L('当前工具目录没有扫描到可安装工具。', 'No installable tools were found in the selected tools folder.'), '⌁');
     manual.innerHTML = manualItems.map(item => cardFor(item, true)).join('')
-      || '<div class="tool-empty">工具目录里还没有手动工具。</div>';
+      || emptyCard(L('当前工具目录没有扫描到手动工具。', 'No manual tools were found in the selected tools folder.'), '⌁');
 
     $$('[data-open-tool]').forEach(el => {
       el.addEventListener('click', () => {
         const path = el.dataset.openTool;
-        if (!path) { showToast('这个工具没有可打开的文件。'); return; }
-        if (!hostPost({cmd:'openPath', path:path})) showToast('请从 GTA6 启动器里打开工具。');
+        if (!path) { showToast(L('这个工具没有可打开的文件。', 'This tool has no file to open.')); return; }
+        if (!hostPost({cmd:'openPath', path:path})) showToast(L('请从 GTA6 启动器里打开工具。', 'Open the tool from the GTA6 Launcher.'));
+      });
+    });
+    $$('[data-open-tools]').forEach(el => {
+      el.addEventListener('click', () => {
+        if (!hostPost({cmd:'openTool'})) showToast(L('请从 GTA6 启动器里打开工具目录。', 'Open the tools folder from the GTA6 Launcher.'));
       });
     });
   }
 
   function installTool(id){
     const t = toolCatalog[id];
-    const b = getSelected();
     if (!t) return;
-    if (b.id === 'original') { showToast('原仓库入口还没接入，先在六家里选一个。'); return; }
-    if (!t.compat.includes(b.id)) { showToast(`${t.name} 不支持 ${b.family}，已阻止安装。`); return; }
+    const local = localToolFor(id);
+    if (local && local.path) {
+      if (hostPost({cmd:'openPath', path:local.path})) showToast(L(`已打开 ${local.name}，按包内说明手动注入。`, `Opened ${local.name}; follow the package notes to inject.`));
+      else showToast(L('请从 GTA6 启动器里打开工具。', 'Open the tool from the GTA6 Launcher.'));
+      return;
+    }
+    const b = getSelected();
+    if (!b) { showToast(L('先在启动器里选择一个兼容层。', 'Select a compatibility layer first.')); return; }
     if (t.kind === 'toggle') {
+      if (!t.compat.includes(b.id)) { showToast(L(`${t.name} 不支持 ${b.family}。`, `${tr(t.name)} is not supported by ${b.family}.`)); return; }
       state.hdr[b.id] = !state.hdr[b.id];
-      showToast(`样板模式：已为 ${b.family} ${state.hdr[b.id] ? '开启' : '关闭'} HDR10 独立入口。`);
+      showToast(L(`已为 ${b.family} ${state.hdr[b.id] ? '开启' : '关闭'} HDR10 独立入口。`, `HDR10 separate entry ${state.hdr[b.id] ? 'enabled' : 'disabled'} for ${b.family}.`));
       renderDetail();
       if (state.view === 'tools') renderToolsView();
       return;
     }
-    showToast(`样板模式：正式版会把 ${t.name} 安装到 ${b.family} ${b.version}。`);
+    showToast(L(`工具目录里没有扫描到 ${t.name}，请先在设置里选择工具目录。`, `${tr(t.name)} was not found in the tools folder. Choose the tools folder in Settings first.`));
   }
 
   function renderVersions(){
     const timeline = $('#versionTimeline');
+    if (!builds.length){
+      timeline.innerHTML = `<div class="empty">${escHtml(L('当前兼容层目录没有可记录的构建。', 'No builds to record in the selected compatibility folder.'))}</div>`;
+      return;
+    }
     timeline.innerHTML = builds.map(b => `
       <div class="version-row" style="--accent:${b.accent}">
-        <div class="v-name"><i></i><span>${b.family}</span></div>
+        <div class="v-name"><i></i><span>${escHtml(buildTitle(b))}</span></div>
         <div class="v-build">
-          <strong>${b.version}</strong>
-          <small>${b.build} · ${b.entries && b.entries.length ? b.entries.map(e => e.file).join(' / ') : '—'}${b.hotkeys.length ? ' · ' + b.hotkeys.map(h => h.key).join('/') : ''}</small>
+          ${state.showVersion ? `<strong>${escHtml(b.version)}</strong>` : ''}
+          <small>${escHtml(exactVersion(b))} · ${escHtml(b.entries && b.entries.length ? b.entries.map(e => entryFileLabel(e)).join(' / ') : '—')}${b.hotkeys.length ? ' · ' + b.hotkeys.map(h => h.key).join('/') : ''}</small>
         </div>
         <div class="v-status ${b.statusKey}">${statusMarkup(b)}</div>
       </div>
@@ -1780,7 +1875,9 @@
   let toastTimer = null;
   function showToast(message){
     const toast = $('#toast');
-    toast.textContent = message;
+    if (!toast) return;
+    const text = isEn() ? (i18nLookup(String(message || '').replace(/\s+/g, ' ')) || String(message || '')) : String(message || '');
+    toast.textContent = text;
     toast.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
@@ -1790,7 +1887,7 @@
     if (!button) return;
     if (hostPost({cmd:'check'})) {
       const old = button.textContent;
-      button.textContent = '检查中…';
+      button.textContent = L('检查中…', 'Checking…');
       button.classList.add('checking');
       button.disabled = true;
       setTimeout(() => {
@@ -1800,7 +1897,7 @@
       }, 900);
       return;
     }
-    showToast('请从 GTA6 启动器检查本地仓库。');
+    showToast(L('请从 GTA6 启动器检查本地仓库。', 'Check the local repository from the GTA6 Launcher.'));
   }
 
   // 导航
@@ -1817,9 +1914,9 @@
   // 顶栏检查启动器更新；侧栏检查本地兼容层包
   $('#checkUpdate').addEventListener('click', () => {
     if (launcherUpdate.available) {
-      if (!hostPost({cmd:'installLauncher'})) showToast('请从 GTA6 启动器里执行更新。');
+      if (!hostPost({cmd:'installLauncher'})) showToast(L('请从 GTA6 启动器里执行更新。', 'Run the update from the GTA6 Launcher.'));
     } else {
-      if (!hostPost({cmd:'checkLauncher'})) showToast('请从 GTA6 启动器里检查更新。');
+      if (!hostPost({cmd:'checkLauncher'})) showToast(L('请从 GTA6 启动器里检查更新。', 'Check for updates from the GTA6 Launcher.'));
     }
   });
   $('#sideCheck').addEventListener('click', (e) => checkUpdates(e.currentTarget));
@@ -1827,7 +1924,7 @@
   // 重新扫描
   $('#rescan').addEventListener('click', () => {
     if (!hostPost({cmd:'rescan'})) {
-      showToast('请从 GTA6 启动器打开本页面。');
+      showToast(L('请从 GTA6 启动器打开本页面。', 'Open this page from the GTA6 Launcher.'));
     }
   });
 
@@ -1837,7 +1934,7 @@
       const on = el.classList.toggle('on');
       el.setAttribute('aria-pressed', on ? 'true' : 'false');
       const label = el.closest('.setting-row')?.querySelector('strong')?.textContent || '设置';
-      showToast(`${label}：已${on ? '开启' : '关闭'}（样板演示）`);
+      showToast(L(`${tr(label)}：已${on ? '开启' : '关闭'}（样板演示）`, `${tr(label)}: ${on ? 'on' : 'off'} (demo)`));
     });
   });
 
@@ -1865,16 +1962,7 @@
   $$('[data-pick]').forEach(el => {
     el.addEventListener('click', () => {
       if (!hostPost({cmd:'pickFolder', kind:el.dataset.pick})) {
-        showToast('请从 GTA6 启动器里选择目录。');
-      }
-    });
-  });
-
-  // 目录选择：点一下弹出系统选择文件夹
-  $$('[data-pick]').forEach(el => {
-    el.addEventListener('click', () => {
-      if (!hostPost({cmd:'pickFolder', kind:el.dataset.pick})) {
-        showToast('请从 GTA6 启动器里选择目录。');
+        showToast(L('请从 GTA6 启动器里选择目录。', 'Choose the folder from the GTA6 Launcher.'));
       }
     });
   });
@@ -1896,7 +1984,7 @@
     setIntervalValue(option.dataset.value);
     closeDropdowns();
     if (!hostPost({cmd:'setInterval', seconds:seconds})) {
-      showToast('请从 GTA6 启动器里调整检查频率。');
+      showToast(L('请从 GTA6 启动器里调整检查频率。', 'Adjust the update check frequency from the GTA6 Launcher.'));
     }
   });
   document.addEventListener('click', (event) => {
@@ -1907,11 +1995,11 @@
   $('#applySize')?.addEventListener('click', () => {
     let w = parseInt($('#winW')?.value || '61', 10);
     let h = parseInt($('#winH')?.value || '65', 10);
-    if (!Number.isFinite(w) || !Number.isFinite(h)) { showToast('窗口尺寸要填数字。'); return; }
+    if (!Number.isFinite(w) || !Number.isFinite(h)) { showToast(L('窗口尺寸要填数字。', 'Window size must be numeric.')); return; }
     w = Math.max(40, Math.min(100, w));
     h = Math.max(40, Math.min(100, h));
     if (!hostPost({cmd:'resize', w:w, h:h})) {
-      showToast('请从 GTA6 启动器调整窗口尺寸。');
+      showToast(L('请从 GTA6 启动器调整窗口尺寸。', 'Adjust the window size from the GTA6 Launcher.'));
     }
   });
 
@@ -1953,11 +2041,11 @@
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         let dataUrl = '';
         try { dataUrl = canvas.toDataURL('image/jpeg', 0.86); }
-        catch { showToast('这张图读取不了，换一张试试。'); return; }
+        catch { showToast(L('这张图读取不了，换一张试试。', 'This image cannot be read. Try another one.')); return; }
         try { localStorage.setItem('gta6.launcher.bg', dataUrl); }
-        catch { showToast('图片太大，换一张小一点的。'); return; }
+        catch { showToast(L('图片太大，换一张小一点的。', 'The image is too large. Try a smaller one.')); return; }
         applyLauncherBackground(dataUrl);
-        showToast('启动背景已更换。');
+        showToast(L('启动背景已更换。', 'Launch background changed.'));
       };
       img.src = reader.result;
     };
@@ -1966,8 +2054,463 @@
   $('#bgReset')?.addEventListener('click', () => {
     try { localStorage.removeItem('gta6.launcher.bg'); } catch {}
     applyLauncherBackground(null);
-    showToast('已恢复默认背景。');
+    showToast(L('已恢复默认背景。', 'Default background restored.'));
   });
+
+  // 中英切换：只换界面文字，版本号、路径、构建名保持原样
+  var I18N_DICT = {
+    "GTA6 启动器": "GTA6 Launcher",
+    "监控运行中": "Monitoring",
+    "监控已关闭": "Monitoring off",
+    "实时监控中": "Live monitoring",
+    "后台监控": "Background monitor",
+    "运行中": "Running",
+    "已关闭": "Closed",
+    "检查更新": "Check for updates",
+    "检查中…": "Checking…",
+    "下载更新…": "Downloading update…",
+    "更新状态": "Update status",
+    "已是最新": "Up to date",
+    "正在读取本地仓库": "Reading local repository",
+    "立即检查": "Check now",
+    "启动器": "Launcher",
+    "工具与补丁": "Tools & Patches",
+    "版本记录": "Version history",
+    "设置": "Settings",
+    "选择兼容层": "Select compatibility layer",
+    "从 victory 目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。": "Reads builds from the victory folder. Pick one to launch its branch; tools mount by compatibility and never touch the game files.",
+    "搜索构建 / 版本": "Search builds / versions",
+    "重新扫描": "Rescan",
+    "启动器会扫描工具目录，能识别的直接列出来；需要手动注入的放在下面，只代开，不替你点注入。": "The launcher scans the tools folder and lists what it recognises. Manual injectors sit below; the launcher only opens them, never injects for you.",
+    "可安装工具": "Installable tools",
+    "可安装": "Installable",
+    "工具目录扫描": "Scanned from tools folder",
+    "手动工具": "Manual tools",
+    "启动器只代开，不自动注入": "Launcher opens only, no auto-injection",
+    "工具说明：": "Tool notes:",
+    "这里显示工具目录里实际扫描到的内容。01-启动器可安装 显示在上面，02-必须手动打开 和 03-外部工具 显示在下面；手动类只负责打开，不自动注入、不碰游戏本体。": "This page shows what was actually found in the tools folder. 01-installable tools appear above; 02-manual and 03-external tools below. Manual tools are opened only — no injection, no changes to the game files.",
+    "文件夹名看版本号，详情看精确 build。": "The folder name gives the version; details show the exact build.",
+    "命名规则：": "Naming rules:",
+    "有语义版本的只写版本号（如 v2.0、v1.4.0）；只有 build 号的上游保留官方编号（如 2026.12.6.5、v2026.12.05.01-test）。启动器会用精确 build 判断是否更新。": "Builds with a semantic version show only the version (v2.0, v1.4.0); upstream builds with only a build number keep the official ID (2026.12.6.5, v2026.12.05.01-test). The launcher compares exact builds to decide on updates.",
+    "默认窗口、启动背景、更新通知都在这里；设置会随窗口尺寸一起保存。": "Default window, launch background and update notices live here; settings are saved together with the window size.",
+    "启动行为": "Startup behavior",
+    "隐藏 CMD / PowerShell 窗口": "Hide CMD / PowerShell windows",
+    "只保留启动器和游戏窗口，日志写文件": "Keep only the launcher and game windows; logs go to a file",
+    "启动后最小化启动器": "Minimize launcher after launch",
+    "游戏起来后自动收起，不抢焦点": "Tucks away once the game starts; does not steal focus",
+    "关闭时最小化到托盘": "Minimize to tray on close",
+    "点关闭不退出，继续后台监控更新": "Close keeps it running in the background for update monitoring",
+    "界面语言": "Interface language",
+    "切换中文 / English": "Switch between Chinese and English",
+    "窗口与外观": "Window & appearance",
+    "默认窗口尺寸": "Default window size",
+    "屏幕宽 × 高百分比，居中显示": "Screen width × height percentage; centered",
+    "应用": "Apply",
+    "退出后尺寸": "Size after exit",
+    "按上次退出时的窗口大小还原": "Restore the window size from the last exit",
+    "已开启": "On",
+    "可开启": "Available",
+    "无热键": "No hotkey",
+    "启动背景": "Launch background",
+    "选一张本地图片作为启动器背景": "Pick a local image as the launcher background",
+    "更换": "Change",
+    "默认": "Default",
+    "顶栏 / 左栏 / 底栏": "Top / left / bottom bars",
+    "统一深色玻璃样式": "Unified dark glass style",
+    "更新与通知": "Updates & notices",
+    "桌面更新提醒": "Desktop update notice",
+    "发现新版本时弹一次气泡，不刷屏": "One bubble when a new version appears; no spam",
+    "启动器红点": "Launcher red dot",
+    "有更新时在对应构建上显示标记": "Mark the matching build when an update is available",
+    "检查更新频率": "Update check frequency",
+    "后台监控 Release 与构建源": "Monitor releases and build sources in the background",
+    "实时": "Real-time",
+    "30 秒": "30 sec",
+    "1 分钟": "1 min",
+    "3 分钟": "3 min",
+    "5 分钟": "5 min",
+    "10 分钟": "10 min",
+    "15 分钟": "15 min",
+    "30 分钟": "30 min",
+    "关闭": "Close",
+    "目录与版本": "Folders & versions",
+    "兼容层目录": "Compatibility layer folder",
+    "启动器只扫描这里的版本文件夹": "The launcher only scans build folders here",
+    "工具目录": "Tools folder",
+    "工具与补丁不要跟版本文件夹混在一起": "Keep tools and patches out of the build folders",
+    "版本命名": "Version naming",
+    "文件夹显示版本号，详情显示精确 build": "Folders show the version; details show the exact build",
+    "版本号显示": "Show version numbers",
+    "已启用": "Enabled",
+    "启动器已连接": "Launcher connected",
+    "当前选择": "Current selection",
+    "当前：": "Current: ",
+    "精确版本": "Exact build",
+    "启动入口": "Launch entry",
+    "待接入": "Not connected",
+    "游戏内热键": "In-game hotkeys",
+    "接入后标注热键": "Hotkeys will be listed after integration",
+    "热键以包内说明为准": "See the package notes for hotkeys",
+    "接入原仓库构建后再配置工具": "Connect an upstream build before configuring tools",
+    "更新到此版本": "Update to this build",
+    "手动注入": "Manual injection",
+    "启动器只代开": "Launcher opens only",
+    "不能自动注入": "No auto-injection",
+    "手动打开": "Open manually",
+    "本地扫描": "Local scan",
+    "打开工具": "Open tool",
+    "打开工具目录": "Open tools folder",
+    "管理": "Manage",
+    "安装到当前选择": "Install to selection",
+    "原仓库待接入": "Upstream not connected",
+    "当前包不兼容": "Incompatible with this build",
+    "关闭 HDR10": "Disable HDR10",
+    "开启 HDR10": "Enable HDR10",
+    "生成独立入口 · 不改原启动脚本": "Separate entry · original launch script untouched",
+    "不写进游戏本体 · 只改当前版本目录": "Does not touch the game; changes only this build folder",
+    "手动注入 · 启动器只代开 · 不自动装": "Manual injection · launcher opens only · no auto-install",
+    "01-启动器可安装 里还没有识别到工具。": "No installable tools recognised in 01-launcher-installable yet.",
+    "工具目录里还没有手动工具。": "No manual tools found in the tools folder yet.",
+    "没有匹配的构建。换个关键词，或点“重新扫描”。": "No matching builds. Try another keyword or click Rescan.",
+    "上游原版 · F9/F10 · X/S": "Upstream · F9/F10 · X/S",
+    "CNF 整合 · F9/F10 · X/S": "CNF build · F9/F10 · X/S",
+    "Nerr 启动器 · F9/F10 · GUI/X/S": "Nerr launcher · F9/F10 · GUI/X/S",
+    "画质修正 · F9/F10 · X/S": "Visual fixes · F9/F10 · X/S",
+    "测试版 · 控制台程序": "Test build · console app",
+    "Gimzzy 包 · F9/F10 · 菜单": "Gimzzy pack · F9/F10 · menu",
+    "Foxhound 启动器 · F1 设置": "Foxhound launcher · F1 settings",
+    "单文件兼容层 · 直接启动": "Single-file layer · launch directly",
+    "兼容层 · 扫描目录": "Compatibility layer · scanned",
+    "上游原版": "Upstream",
+    "CNF 整合": "CNF build",
+    "GUI 启动器": "GUI launcher",
+    "画质修正": "Visual fixes",
+    "测试版": "Test build",
+    "自带菜单": "Built-in menu",
+    "兼容层": "Compatibility layer",
+    "Foxhound": "Foxhound",
+    "单文件": "Single file",
+    "就绪": "Ready",
+    "测试": "Test",
+    "原仓库": "Upstream repo",
+    "上游原版构建 · 与六家并列": "Upstream build · alongside the six",
+    "接入后按同一套扫描规则显示版本；现在只是入口占位，不会启动游戏。": "Once connected it follows the same scan rules; for now this is only a placeholder and will not launch the game.",
+    "监控窗": "Stats window",
+    "设置菜单": "Settings menu",
+    "菜单": "Menu",
+    "第一人称": "First person",
+    "WorldSmith 修改器": "WorldSmith Trainer",
+    "L&D 人物替换": "L&D Character Swap",
+    "DLC 解锁补丁": "DLC Unlock Patch",
+    "HDR10 独立开关": "HDR10 Toggle",
+    "ViceX 修改器": "ViceX Trainer",
+    "Cheat Engine 表": "Cheat Engine Table",
+    "v2026.12.06 · F8 修改器 · F4 第一人称": "v2026.12.06 · F8 trainer · F4 first person",
+    "F5 菜单 · alpha 1.3": "F5 menu · alpha 1.3",
+    "通用版 · 同源启动器": "Universal · same-source launcher",
+    "单独入口 · 不改原启动脚本": "Separate entry · original launch script untouched",
+    "独立 EXE · F5 菜单": "Standalone EXE · F5 menu",
+    "独立注入器 · F5 菜单": "Standalone injector · F5 menu",
+    "独立注入器 · Insert / END": "Standalone injector · Insert / END",
+    "独立注入器 · Insert / F5": "Standalone injector · Insert / F5",
+    "外部工具 · .CT 表": "External tool · .CT table",
+    "F8 / F4 · GTA6 单机修改器（原版 / CNF 注入）": "F8 / F4 · GTA6 single-player trainer (original / CNF injection)",
+    "无热键 · 通用版 · 同源启动器": "No hotkey · universal · same-source launcher",
+    "无热键 · HDR10 独立开关": "No hotkey · HDR10 toggle",
+    "开启时显示版本号": "Show version numbers when enabled",
+    "一键卸载补丁": "One-click uninstall patch",
+    "关闭HDR": "Turn HDR off",
+    "把 GTA6 的 Lucia / Jason 替换成 Vicki、Raul 等支线角色，保留脸、身体和服装。": "Replaces GTA6's Lucia / Jason with side characters such as Vicki and Raul, keeping faces, bodies and outfits.",
+    "GTA6 Mod 菜单（VCPD / Leonida Dispatch 平板界面）": "GTA6 mod menu (VCPD / Leonida Dispatch tablet UI)",
+    "GTA6 单机修改器（原版 / CNF 注入）": "GTA6 single-player trainer (original / CNF injection)",
+    "载具 21 分类、中文菜单和第一人称。新版用 CNF 注入入口，F4 已预置，避开 L&D 的 F5；LARP / Darner 走各自的 mods 安装。": "21 vehicle categories, a Chinese menu and first person. New versions use the CNF injection entry; F4 is preset to avoid L&D's F5. LARP / Darner use their own mods install.",
+    "CNF 用 winmm.dll 注入，Darner 用 protagonist-swap.dll 放进 mods；F5 菜单和 WorldSmith 的 F4 第一人称不冲突，可同装。": "CNF injects through winmm.dll; Darner drops protagonist-swap.dll into mods. Its F5 menu does not clash with WorldSmith's F4 first person, so both can be installed.",
+    "支持 larp / darner / victory 同源代码结构；只改启动器 4 字节，不动着色器缓存。": "Supports the shared larp / darner / victory launcher structure; patches 4 bytes in the launcher and leaves shader caches alone.",
+    "给支持的兼容层生成一个单独的 HDR10 启动入口，原来的启动方式仍然可用。CNF-Larp v2.0 的程序不带 HDR 开关，灰色不可开；Darner 也不支持。": "Creates a separate HDR10 launch entry for supported layers; the original launch path still works. CNF-Larp v2.0 has no HDR switch and stays greyed out; Darner is not supported either.",
+    "进游戏后运行 EXE，菜单才会挂上；启动器不能替你点注入。LARP 和 Darner 各一份，别混用。": "Run the EXE in-game to attach the menu; the launcher cannot inject for you. LARP and Darner each need their own copy; do not mix them.",
+    "Darner / FoxHound 专用；进游戏后运行注入器，启动器只负责代开。": "For Darner / FoxHound. Run the injector in-game; the launcher only opens it.",
+    "VIctory 专用；进游戏后选窗口注入，启动器不能自动完成。": "For VIctory. Pick the game window in-game to inject; the launcher cannot do it automatically.",
+    "主要支持 VIctory；进游戏后在加载器里选窗口、点“注入 DLL”。": "Mainly for VIctory. In-game, pick the window in the loader and click Inject DLL.",
+    "必须先装 Cheat Engine；进游戏后手动载入 .CT 勾表项，启动器不能代装。": "Install Cheat Engine first; load the .CT and tick entries manually in-game. The launcher cannot install it for you.",
+    "请从 GTA6 启动器打开本页面。": "Open this page from the GTA6 Launcher.",
+    "请从 GTA6 启动器执行更新。": "Run the update from the GTA6 Launcher.",
+    "请从 GTA6 启动器里选择目录。": "Choose the folder from the GTA6 Launcher.",
+    "请从 GTA6 启动器里打开工具。": "Open the tool from the GTA6 Launcher.",
+    "请从 GTA6 启动器里检查本地仓库。": "Check the local repository from the GTA6 Launcher.",
+    "请从 GTA6 启动器里检查更新。": "Check for updates from the GTA6 Launcher.",
+    "请从 GTA6 启动器里执行更新。": "Run the update from the GTA6 Launcher.",
+    "请从 GTA6 启动器里调整检查频率。": "Adjust the update check frequency from the GTA6 Launcher.",
+    "窗口尺寸要填数字。": "Window size must be numeric.",
+    "启动背景已更换。": "Launch background changed.",
+    "已恢复默认背景。": "Default background restored.",
+    "这张图读取不了，换一张试试。": "This image cannot be read. Try another one.",
+    "图片太大，换一张小一点的。": "The image is too large. Try a smaller one.",
+    "这个工具没有可打开的文件。": "This tool has no file to open.",
+    "兼容层目录已切换，正在重新扫描。": "Compatibility folder changed; rescanning.",
+    "工具目录已切换，正在重新扫描。": "Tools folder changed; rescanning.",
+    "已是最新：本地仓库没有比已装版本更高的包。": "Up to date: the local repository has no package newer than the installed build.",
+    "后台监控已关闭。": "Background monitoring turned off.",
+    "检查频率已切换为实时检测。": "Check frequency switched to real-time.",
+    "启动器更新已下载，正在重启安装…": "Launcher update downloaded. Restarting to install…",
+    "找不到这个兼容层目录。": "This compatibility folder cannot be found.",
+    "找不到这个兼容层目录，可能刚被移动或改名。": "This compatibility folder cannot be found; it may have been moved or renamed.",
+    "这个层没有找到可启动的 exe。": "No launchable EXE was found in this layer.",
+    "这个层没有可用的 bin\\launch.ps1。": "This layer has no usable bin\\launch.ps1.",
+    "工具文件不存在。": "The tool file does not exist.",
+    "工具路径是空的。": "The tool path is empty.",
+    "还没有工具目录。": "No tools folder is configured.",
+    "只能打开 victory\\工具 目录里的文件。": "Only files inside the victory\\工具 folder can be opened.",
+    "游戏或兼容层正在运行，先关闭游戏再更新。": "The game or compatibility layer is running. Close it before updating.",
+    "本地仓库里没有比当前更高的版本。": "The local repository has no newer version.",
+    "切换目录失败：": "Could not change the folder: "
+  };
+
+  var I18N_RULES = [
+    [/^有\s*(\d+)\s*个新版$/, "$1 updates available"],
+    [/^(\d+)\s*个构建已同步$/, "$1 builds synced"],
+    [/^默认窗口\s*(\d+)%\s*×\s*(\d+)%$/, "Default window $1% × $2%"],
+    [/^当前：\s*(.+)$/, "Current: $1"],
+    [/^(\d+)\s*项可用$/, "$1 available"],
+    [/^新版\s*(.+)$/, "New $1"],
+    [/^更新到 v(.+)$/, "Update to v$1"],
+    [/^启动\s+(.+)$/, "Launch $1"],
+    [/^打开\s+(.+)$/, "Open $1"],
+    [/^扫描自 victory\\(.+?)；启动器只负责选层、写默认层和隐藏命令行。$/, "Scanned from victory\\$1; the launcher only selects layers, writes the default layer and hides console windows."],
+    [/^扫描自\s+(.+?)\\(.+?)；启动器只负责选层、写默认层和隐藏命令行。$/, "Scanned from $1\\$2; the launcher only selects layers, writes the default layer and hides console windows."],
+    [/^已重新扫描\s*(.+?)\s*目录$/, "Rescanned $1 folder"],
+    [/^已打开\s*(.+?)，按包内说明手动注入。$/, "Opened $1; follow the package notes to inject."],
+    [/^工具目录里没有扫描到\s*(.+?)，请先在设置里选择工具目录。$/, "$1 was not found in the tools folder. Choose the tools folder in Settings first."],
+    [/^本地仓库发现\s*(\d+)\s*个新版：(.+?)，可直接点更新。$/, "$1 new versions found in the local repository: $2. Click Update to install."],
+    [/^本地仓库发现\s*(\d+)\s*个新版：(.+?)，可在卡片里更新。$/, "$1 new versions found in the local repository: $2. Update from the build card."],
+    [/^检查频率已改为每\s*(.+?)\s*一次。$/, "Check frequency set to every $1."],
+    [/^正在更新\s*(.+?)\s*到\s*(.+?)…$/, "Updating $1 to $2…"],
+    [/^已为\s*(.+?)\s*开启 HDR10 独立入口。$/, "HDR10 separate entry enabled for $1."],
+    [/^已为\s*(.+?)\s*关闭 HDR10 独立入口。$/, "HDR10 separate entry disabled for $1."],
+    [/^(.+?)\s*不支持\s*(.+?)。$/, "$1 is not supported by $2."],
+    [/^切换目录失败：(.+)$/, "Could not change the folder: $1"],
+    [/^启动失败：(.+)$/, "Launch failed: $1"],
+    [/^打开目录失败：(.+)$/, "Could not open the folder: $1"],
+    [/^打开工具目录失败：(.+)$/, "Could not open the tools folder: $1"],
+    [/^打开工具失败：(.+)$/, "Could not open the tool: $1"],
+    [/^当前兼容层目录没有扫描到构建。$/, "No builds found in the selected compatibility folder."],
+    [/^当前兼容层目录没有可记录的构建。$/, "No builds to record in the selected compatibility folder."],
+    [/^本地源码仓库已有\s*(.+)$/, "Local source repo has $1"],
+    [/^本地仓库里有新版\s*(.+?)，当前安装\s*(.+)$/, "New $1 in the local repo; installed $2"],
+    [/^来自工具目录 · (.+)$/, "From tools folder · $1"],
+    [/^从工具目录扫描到，共\s*(\d+)\s*个文件。$/, "Scanned from the tools folder: $1 files."],
+    [/^L&D 人物替换仅支持 CNF \/ Darner \/ Nerr；当前 (.+) 不挂载。$/, "L&D Character Swap supports CNF / Darner / Nerr only; not mounted for $1."],
+    [/^HDR10 仅支持 LARP \/ Gimzzy \/ DelusionFix \/ Nerr；当前 (.+) 的程序不带 HDR 开关。$/, "HDR10 supports LARP / Gimzzy / DelusionFix / Nerr only; the $1 build has no HDR switch."],
+    [/^(.+) · (上游原版|CNF 整合|GUI 启动器|画质修正|测试版|自带菜单|兼容层|Foxhound|单文件)$/, function (_, version, tag) { return version + " · " + (I18N_DICT[tag] || tag); }],
+    [/^正式版只会打开 (.+)，不会替你点注入。$/, "The release build only opens $1; it never injects for you."]
+  ];
+
+  var I18N_ATTR = {
+    "最小化": "Minimize",
+    "最大化": "Maximize",
+    "关闭": "Close",
+    "兼容层目录": "Compatibility layer folder",
+    "工具目录": "Tools folder",
+    "窗口宽度百分比": "Window width percentage",
+    "窗口高度百分比": "Window height percentage",
+    "检查更新频率": "Update check frequency",
+    "界面语言": "Interface language",
+    "启动入口": "Launch entry",
+    "兼容层列表": "Compatibility layer list",
+    "构建详情": "Build details",
+    "窗口控制": "Window controls",
+    "界面语言": "Interface language",
+    "窗口宽度百分比": "Window width percentage",
+    "窗口高度百分比": "Window height percentage",
+    "打开版本目录": "Open build folder",
+    "隐藏 CMD 窗口": "Hide CMD window",
+    "启动后最小化": "Minimize after launch",
+    "关闭时最小化到托盘": "Minimize to tray on close",
+    "桌面更新提醒": "Desktop update notice",
+    "启动器红点": "Launcher red dot"
+  };
+
+  var i18nLang = "zh";
+  var i18nApplying = 0;
+  var i18nOrigText = new WeakMap();
+  var i18nOrigAttr = new WeakMap();
+  var I18N_SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, CODE: 1, PRE: 1 };
+
+  try {
+    if (localStorage.getItem("gta6.launcher.lang") === "en") i18nLang = "en";
+  } catch (e) { }
+
+  function i18nLookup(text) {
+    if (I18N_DICT[text] != null) return I18N_DICT[text];
+    if (text.length > 1 && text.charAt(text.length - 1) === "…") {
+      var base = I18N_DICT[text.slice(0, -1)];
+      if (base != null) return base + "…";
+    }
+    for (var i = 0; i < I18N_RULES.length; i++) {
+      if (I18N_RULES[i][0].test(text)) return text.replace(I18N_RULES[i][0], I18N_RULES[i][1]);
+    }
+    return null;
+  }
+
+  function i18nSkip(node) {
+    var el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+    if (!el) return false;
+    if (el.closest && el.closest(".lang-switch")) return true;
+    return !!I18N_SKIP[el.tagName];
+  }
+
+  function i18nTextNode(node) {
+    if (!node || !node.nodeValue) return;
+    var raw = node.nodeValue;
+    var text = raw.trim();
+    if (!text) return;
+    if (i18nLang === "zh") {
+      var saved = i18nOrigText.get(node);
+      if (saved != null && raw !== saved) node.nodeValue = saved;
+      return;
+    }
+    var en = i18nLookup(text.replace(/\s+/g, " "));
+    if (en == null) return;
+    i18nOrigText.set(node, raw);
+    var next = raw.replace(text, en);
+    if (next !== raw) node.nodeValue = next;
+  }
+
+  function i18nAttrs(el) {
+    if (!el || !el.getAttribute || i18nSkip(el)) return;
+    var keys = ["title", "alt", "placeholder", "aria-label"];
+    var saved = i18nOrigAttr.get(el) || {};
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      var value = el.getAttribute(key);
+      if (!value) continue;
+      if (i18nLang === "zh") {
+        if (saved[key] != null && value !== saved[key]) el.setAttribute(key, saved[key]);
+        continue;
+      }
+      var en = I18N_ATTR[value.trim()] || I18N_DICT[value.trim()];
+      if (en == null) continue;
+      saved[key] = value;
+      i18nOrigAttr.set(el, saved);
+      if (value !== en) el.setAttribute(key, en);
+    }
+  }
+
+  function i18nWalk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { i18nTextNode(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    if (root.nodeType === 1 && i18nSkip(root)) return;
+
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [];
+    var n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    for (var i = 0; i < nodes.length; i++) {
+      if (!i18nSkip(nodes[i])) i18nTextNode(nodes[i]);
+    }
+    if (root.nodeType === 1) i18nAttrs(root);
+    var marked = root.querySelectorAll ? root.querySelectorAll("[title],[alt],[placeholder],[aria-label]") : [];
+    for (var j = 0; j < marked.length; j++) i18nAttrs(marked[j]);
+  }
+
+  function i18nApplyAll() {
+    i18nApplying++;
+    try { i18nWalk(document.body); } finally { i18nApplying--; }
+  }
+
+  function i18nPaintSwitch() {
+    $$(".lang-switch button").forEach(function (button) {
+      button.classList.toggle("active", button.dataset.lang === i18nLang);
+    });
+    var zhButton = document.querySelector('.lang-switch button[data-lang="zh"]');
+    if (zhButton) zhButton.textContent = i18nLang === "en" ? "CN" : "中文";
+    var enButton = document.querySelector('.lang-switch button[data-lang="en"]');
+    if (enButton) enButton.textContent = "English";
+  }
+
+  function setLanguage(lang, persist) {
+    i18nLang = lang === "en" ? "en" : "zh";
+    if (persist !== false) {
+      try { localStorage.setItem("gta6.launcher.lang", i18nLang); } catch (e) { }
+      if (window.chrome && window.chrome.webview) {
+        try { window.chrome.webview.postMessage({ cmd: "setUiLang", lang: i18nLang }); } catch (e) { }
+      }
+    }
+    document.documentElement.lang = i18nLang === "en" ? "en" : "zh-CN";
+    // 先按当前语言重画动态列表和工具卡，再统一翻译模板里的静态文案。
+    // 只翻译静态 DOM 而不重画，会出现同一页一半中文一半英文。
+    if (typeof renderBuildList === "function") {
+      renderBuildList();
+      renderDetail();
+      renderVersions();
+      renderToolsView();
+      renderUpdateStatus();
+      renderMonitorStatus();
+    }
+    i18nApplyAll();
+    var langGroup = document.querySelector('.lang-switch');
+    if (langGroup) langGroup.setAttribute('aria-label', L('界面语言', 'Interface language'));
+    updateLayerHint();
+    var searchBox = $('#searchInput');
+    if (searchBox) searchBox.placeholder = i18nLang === "en" ? "Search builds / versions" : "搜索构建 / 版本";
+    i18nPaintSwitch();
+  }
+
+  $$(".lang-switch button").forEach(function (button) {
+    button.addEventListener("click", function () { setLanguage(button.dataset.lang); });
+  });
+
+  new MutationObserver(function (mutations) {
+    if (i18nApplying) return;
+    i18nApplying++;
+    try {
+      for (var i = 0; i < mutations.length; i++) {
+        var mutation = mutations[i];
+        if (mutation.type === "characterData") i18nTextNode(mutation.target);
+        else if (mutation.type === "attributes") i18nAttrs(mutation.target);
+        else if (mutation.type === "childList") {
+          for (var j = 0; j < mutation.addedNodes.length; j++) {
+            var added = mutation.addedNodes[j];
+            if (added.nodeType === 3 || added.nodeType === 1) i18nWalk(added);
+          }
+        }
+      }
+    } finally { i18nApplying--; }
+  }).observe(document.body, {
+    subtree: true, childList: true, characterData: true,
+    attributes: true, attributeFilter: ["title", "alt", "placeholder", "aria-label"]
+  });
+
+  setLanguage(i18nLang, false);
+
+  const addressbar = $('#addressbar');
+  if (addressbar) {
+    addressbar.addEventListener('click', () => {
+      const b = getSelected();
+      const ok = b ? hostPost({cmd:'open', layer:b.id}) : hostPost({cmd:'openRoot'});
+      if (!ok) showToast(L('请从 GTA6 启动器打开当前兼容层文件夹。', 'Open the current compatibility folder from the GTA6 Launcher.'));
+    });
+  }
+
+  const showVersionSwitch = $('#showVersionSwitch');
+  function paintShowVersion(){
+    if (!showVersionSwitch) return;
+    showVersionSwitch.classList.toggle('on', !!state.showVersion);
+    showVersionSwitch.setAttribute('aria-pressed', state.showVersion ? 'true' : 'false');
+  }
+  function setShowVersion(on, persist){
+    state.showVersion = !!on;
+    if (persist !== false) {
+      try { localStorage.setItem('gta6.launcher.showVersion', state.showVersion ? '1' : '0'); } catch (e) { }
+    }
+    paintShowVersion();
+    renderBuildList();
+    renderVersions();
+  }
+  if (showVersionSwitch) {
+    showVersionSwitch.addEventListener('click', () => setShowVersion(!state.showVersion));
+    paintShowVersion();
+  }
 
   // 初始化
   renderBuildList();
