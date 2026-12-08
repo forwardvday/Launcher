@@ -1,6 +1,6 @@
 {
   "version": "1.5",
   "url": "https://github.com/forwardvday/Launcher/releases/download/v1.5/launcher-v1.5.zip",
-  "sha256": "A3EB45988494E08BDF924114D1E82F379B8EEC490C24A9B539B3D0D3106E9043",
+  "sha256": "B3FE8F3A60F9F3D473BF99F9A940AE98CFC4F3CDC91B666A51920BD2AD545785",
   "notes": "Launcher V1.5: standalone EXE build detection and single-file updates, multi-folder and multi-package update search, per-entry and README/BUILD-based AMD detection, and taskbar/tray behavior for minimize-after-launch."
 }
