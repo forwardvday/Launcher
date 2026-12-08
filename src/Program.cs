@@ -3693,6 +3693,14 @@ namespace GTA6Launcher
             UpdateInfo info = FindUpdate(family, key, VersionFrom(name), name);
             if (info == null) { Toast("本地仓库里没有比当前更高的版本。"); return; }
 
+            string preflight = UpdatePreflightError(dir, info.PackagePath);
+            if (preflight.Length > 0)
+            {
+                Boot.Trace("update preflight fail " + preflight);
+                MessageBox.Show(preflight, "GTA6 启动器", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             string how = string.Equals(Path.GetExtension(info.PackagePath), ".exe", StringComparison.OrdinalIgnoreCase)
                 && key != "darner"
                 ? "做法是替换单文件启动程序，目录名改成新版本号；配置文件保留。"
@@ -3808,6 +3816,9 @@ namespace GTA6Launcher
 
         private string DoInstall(string dir, string family, string key, string version, string package)
         {
+            string preflight = UpdatePreflightError(dir, package);
+            if (preflight.Length > 0) throw new InvalidOperationException(preflight);
+
             string name = Path.GetFileName(dir);
             string installRoot = LayerBodyRoot(dir);
             string suffix = "";
@@ -4009,6 +4020,101 @@ namespace GTA6Launcher
                 catch { }
             }
             return false;
+        }
+
+        private string UpdatePreflightError(string dir, string package)
+        {
+            if (!Directory.Exists(dir)) return "更新没有开始：兼容层目录不存在。";
+            if (IsGameRunning()) return "更新没有开始：游戏或兼容层正在运行，请先关闭游戏。";
+            if (string.IsNullOrEmpty(package) || !File.Exists(package)) return "更新没有开始：更新包不存在。";
+
+            long expandedBytes = 0;
+            try
+            {
+                if (string.Equals(Path.GetExtension(package), ".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    using (ZipArchive zip = ZipFile.OpenRead(package))
+                    {
+                        if (zip.Entries.Count == 0) return "更新没有开始：更新包是空包。";
+                        for (int i = 0; i < zip.Entries.Count; i++)
+                            expandedBytes += zip.Entries[i].Length;
+                    }
+                }
+                else
+                {
+                    expandedBytes = new FileInfo(package).Length;
+                }
+            }
+            catch
+            {
+                return "更新没有开始：更新包无法读取，可能已损坏。";
+            }
+
+            try
+            {
+                string root = Path.GetPathRoot(Path.GetFullPath(victoryRoot));
+                DriveInfo drive = new DriveInfo(root);
+                if (drive.AvailableFreeSpace < expandedBytes + 64L * 1024L * 1024L)
+                    return "更新没有开始：D 盘空间不足，至少还需要 " +
+                        ((expandedBytes + 64L * 1024L * 1024L) / (1024L * 1024L)) + " MB。";
+            }
+            catch { }
+
+            string writeProbe = Path.Combine(dir, ".gta6_write_probe_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                File.WriteAllText(writeProbe, "probe", Encoding.UTF8);
+                File.Delete(writeProbe);
+            }
+            catch
+            {
+                try { if (File.Exists(writeProbe)) File.Delete(writeProbe); } catch { }
+                return "更新没有开始：这个兼容层目录没有写入权限。";
+            }
+
+            string parentProbe = Path.Combine(victoryRoot, ".gta6_write_probe_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                File.WriteAllText(parentProbe, "probe", Encoding.UTF8);
+                File.Delete(parentProbe);
+            }
+            catch
+            {
+                try { if (File.Exists(parentProbe)) File.Delete(parentProbe); } catch { }
+                return "更新没有开始：兼容层目录没有写入权限。";
+            }
+
+            // 目录改名探测：游戏、配置脚本、cmd/powershell 或杀软只要占着目录，
+            // 这里就会失败，而且此时还没有覆盖任何文件。
+            string probe = Path.Combine(Path.GetDirectoryName(dir), ".gta6_rename_probe_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.Move(dir, probe);
+            }
+            catch
+            {
+                return "更新没有开始：这个兼容层目录正被其他进程占用。请先关闭它的游戏、命令行、配置窗口，再重新更新。";
+            }
+
+            Exception restoreError = null;
+            for (int i = 0; i < 3; i++)
+            {
+                try
+                {
+                    Directory.Move(probe, dir);
+                    restoreError = null;
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    restoreError = ex;
+                    System.Threading.Thread.Sleep(200);
+                }
+            }
+            if (restoreError != null)
+                return "更新没有开始：目录占用检查后无法恢复原目录，请手动把 " + probe + " 改回 " + dir + "。";
+
+            return "";
         }
 
         private void LaunchLayer(string layer, string entry, bool minimizeAfterLaunch, bool forceVisible)

@@ -1,6 +1,6 @@
 {
   "version": "1.7",
   "url": "https://github.com/forwardvday/Launcher/releases/download/v1.7/launcher-v1.7.zip",
-  "sha256": "7B286EFD82A6880CEDE77CB4DA39393AEEFFF9EAA65502DFF56E5A30255CD335",
-  "notes": "Launcher V1.7: adds a second setup notice when a build has a valid game folder but DLSS, Streamline and FSR are all missing; setup commands launched from the notice always open a visible console, while CMD hiding still applies only to normal game launches. This build also recognizes single-number build versions such as Gimzzy V4 as updates."
+  "sha256": "4BF65A8523C4D2ABD376F504627981EBB5308517AAFDECBD70BAAB90450E4A76",
+  "notes": "Launcher V1.7 compatibility-layer update fix: before overwriting a build folder, the launcher now checks for directory locks, write access, package integrity and free space. If the folder is held by a game, configure script, cmd/PowerShell or another process, the update stops with a clear message before touching any file. Existing V1.7 features are unchanged."
 }

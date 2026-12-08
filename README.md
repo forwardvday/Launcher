@@ -26,6 +26,7 @@ The package contains:
 - LARP NVIDIA, AMD and Linux packages share one badge and color; version labels show AMD or Linux.
 - Local repository path is configurable in Settings; a separate repository monitor scans it with its own interval.
 - Check now only reports newer packages; Update overlays the package into the current build folder, keeps `options.ini`, `game-dir.txt`, `bindings.ini` and data/cache, then renames the folder.
+- Before installing a compatibility-layer update, the launcher runs a preflight check for directory locks, write access, package integrity and free space. If the folder is held by a game, configure script, `cmd`/PowerShell or another process, the update stops before overwriting any file.
 - Packages extracted with a nested `Larp\` directory are detected.
 - Older build folders are moved to the Recycle Bin, never deleted permanently.
 
