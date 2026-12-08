@@ -250,7 +250,7 @@
   }
   .icon-btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.025)),rgba(9,9,15,var(--surface-alpha));border-color:var(--line-strong)}
   .launcher-grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
-  .build-list{display:grid;gap:8px;max-height:640px;overflow:auto;padding-right:3px;overscroll-behavior:contain}
+  .build-list{display:grid;gap:8px;max-height:640px;overflow:auto;padding-right:3px}
   .build-row{
     position:relative;width:100%;display:flex;align-items:center;gap:11px;
     padding:10px 12px;border-radius:13px;border:1px solid rgba(255,255,255,.065);
@@ -449,6 +449,17 @@
   }
   .ghost-btn:hover{background:rgba(255,255,255,.065);color:#e5e5ee}
   .tool-section{margin-top:12px}
+  .tool-list-scroll{
+    max-height:min(460px, 70vh);
+    overflow-y:auto;
+    padding-right:4px;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(255,255,255,.22) transparent;
+  }
+  .tool-list-scroll::-webkit-scrollbar{width:6px}
+  .tool-list-scroll::-webkit-scrollbar-track{background:transparent}
+  .tool-list-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:999px}
+  .tool-list-scroll::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.32)}
   .section-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:8.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--dim)}
   .section-label span:last-child{font-size:8.5px;letter-spacing:0;text-transform:none;color:var(--dim)}
   .tool-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.05);background:rgba(255,255,255,.028);margin-bottom:4px}
@@ -469,6 +480,17 @@
     box-shadow:0 12px 34px rgba(0,0,0,.18);
   }
   .tool-card-head{display:flex;align-items:center;gap:9px}
+  .tool-card.compact{min-height:0;padding:12px;gap:8px}
+  .tool-card.compact footer{margin-top:2px;flex-direction:row;align-items:center;gap:8px}
+  .tool-card.compact .tool-install{flex:1}
+  .tool-compat{margin-left:auto;font-size:8.5px;font-weight:600;color:var(--accent);padding:3px 7px;border-radius:5px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);white-space:nowrap}
+  .tool-plain-list{display:flex;flex-direction:column}
+  .tool-plain-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.055)}
+  .tool-plain-row:last-child{border-bottom:0}
+  .tool-plain-name{font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tool-plain-btn{flex-shrink:0;height:26px;padding:0 12px;border-radius:6px;border:1px solid rgba(255,255,255,.075);background:rgba(255,255,255,.045);color:#e8e8f0;font-size:9px;cursor:pointer}
+  .tool-plain-btn:hover{background:rgba(255,255,255,.1)}
+  .tool-empty-line{padding:10px 2px;font-size:10px;color:var(--dim)}
   .tool-badge{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:10px;font-weight:850;color:var(--accent);background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);flex-shrink:0}
   .tool-card h3{margin:0;font-size:13px;line-height:1.25}
   .tool-card .tool-sub{font-size:9px;color:var(--dim);margin-top:3px}
@@ -801,6 +823,13 @@
   .tool-copy strong{font-size:13px}
   .tool-copy small{font-size:11px;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .tool-chip{font-size:10px}
+  @media (max-width:980px){
+    .launcher-grid{grid-template-columns:1fr}
+    .build-list{max-height:330px}
+    .detail-panel{max-height:none;overflow:visible}
+    .stage{padding:0}
+    .app-window{width:100vw;height:100vh;min-height:0;border-radius:0}
+  }
 </style>
 </head>
 <body>
@@ -1009,17 +1038,15 @@
             <div>
               <div class="eyebrow">Tools &amp; Patches</div>
               <h1>工具与补丁</h1>
-              <p>启动器会扫描工具目录，能识别的直接列出来；需要手动注入的放在下面，只代开，不替你点注入。</p>
             </div>
             <div class="current-chip" id="toolsCurrent">当前：—</div>
           </div>
-          <div class="section-label" style="margin-top:2px"><span>可安装工具</span><span>工具目录扫描</span></div>
+          <div class="section-label" style="margin-top:2px"><span>可安装工具</span></div>
           <div class="tool-grid" id="toolGrid"></div>
-          <div class="section-label" style="margin-top:18px"><span>手动工具</span><span>启动器只代开，不自动注入</span></div>
+          <div class="section-label" style="margin-top:18px"><span>手动注入工具</span></div>
           <div class="tool-grid" id="manualGrid"></div>
-          <div class="notice-card">
-            <strong>工具说明：</strong>这里显示工具目录里实际扫描到的内容。01-启动器可安装 显示在上面，02-必须手动打开 和 03-外部工具 显示在下面；手动类只负责打开，不自动注入、不碰游戏本体。
-          </div>
+          <div class="section-label" style="margin-top:18px"><span>单独打开 / 外部工具</span></div>
+          <div class="tool-grid" id="externalGrid"></div>
         </section>
 
         <!-- 视图：版本记录 -->
@@ -1054,7 +1081,7 @@
                 <button class="switch on" id="hideConsoleSwitch" type="button" aria-pressed="true" aria-label="隐藏 CMD 窗口"></button>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>启动后最小化启动器</strong><small>游戏起来后收进托盘，不抢焦点</small></div>
+                <div class="setting-copy"><strong>启动后最小化到托盘</strong><small>开启收进托盘，关闭收进任务栏，不抢焦点</small></div>
                 <button class="switch" id="minimizeAfterLaunch" data-toggle aria-pressed="false" aria-label="启动后最小化到托盘"></button>
               </div>
               <div class="setting-row">
@@ -1270,28 +1297,34 @@
   const toolCatalog = {
     worldsmith: {
       name:'WorldSmith 修改器', badge:'WS', accent:'#41e6ff',
-      sub:'v2026.12.06 · F8 修改器 · F4 第一人称',
-      desc:'载具 21 分类、中文菜单和第一人称。新版用 CNF 注入入口，F4 已预置，避开 L&D 的 F5；LARP / Darner 走各自的 mods 安装。',
-      compat:['larp','cnf','delusion','nerr','darner']
+      sub:'v2026.12.06 · RB+上 / F8 菜单 · F4 第一人称',
+      desc:'载具 21 分类、中文菜单和第一人称。新版用 CNF 注入入口，F4 已预置，避开 L&D 的 F5；LARP / Darner / LarpCity 走各自的 mods 安装。',
+      compat:['larp','larpcity','cnf','delusion','nerr','darner']
     },
     swap: {
       name:'L&D 人物替换', badge:'L&D', accent:'#ff4d9d',
-      sub:'F5 菜单 · alpha 1.3',
+      sub:'alpha 2.0 中文 · F5 菜单 · 手柄 RB+右',
       desc:'CNF 用 winmm.dll 注入，Darner 用 protagonist-swap.dll 放进 mods；F5 菜单和 WorldSmith 的 F4 第一人称不冲突，可同装。',
-      compat:['cnf','nerr','darner']
+      compat:['larpcity','cnf','nerr','darner']
+    },
+    vcpd: {
+      name:'VCPD 警务平板', badge:'VCPD', accent:'#b388ff',
+      sub:'v2.0 · Insert 菜单 · 警务平板',
+      desc:'独立 Mod 菜单，默认 F4、实际用 Insert 打开；支持 LARP / LarpCity / CNF / Nerr / Darner。',
+      compat:['larp','larpcity','cnf','nerr','darner']
     },
     dlc: {
-      name:'DLC 解锁补丁', badge:'DLC', accent:'#5ce1a2',
-      sub:'通用版 · 同源启动器',
+      name:'DLC 解锁补丁 · L&D 通用', badge:'DLC', accent:'#5ce1a2',
+      sub:'L&D 通用包 · 同源启动器',
       desc:'支持 larp / darner / victory 同源代码结构；只改启动器 4 字节，不动着色器缓存。',
-      compat:['larp','cnf','gimzzy','delusion','nerr','darner']
+      compat:['larp','larpcity','cnf','gimzzy','delusion','nerr','darner']
     },
     hdr: {
       name:'HDR10 独立开关', badge:'HDR', accent:'#ffd166',
       sub:'单独入口 · 不改原启动脚本',
       desc:'给支持的兼容层生成一个单独的 HDR10 启动入口，原来的启动方式仍然可用。CNF-Larp v2.0 的程序不带 HDR 开关，灰色不可开；Darner 也不支持。',
       kind:'toggle',
-      compat:['larp','gimzzy','delusion','nerr']
+      compat:['larp','larpcity','gimzzy','delusion','nerr']
     }
   };
 
@@ -1470,7 +1503,7 @@
       rerenderAfterTranslation();
     }
   }
-  function buildTitle(b){ return b ? (b.folder || b.family || '—') : '—'; }
+  function buildTitle(b){ return b ? (b.displayName || b.folder || b.family || '—') : '—'; }
   function folderHasVersion(b){
     const f = String(b && b.folder || '').toLowerCase();
     const v = String(b && b.version || '').toLowerCase();
@@ -1480,7 +1513,10 @@
   function entryFileLabel(entry){
     const raw = entry && entry.file ? String(entry.file) : '';
     const base = raw.split(/[\\/]/).pop() || '';
-    return base ? base.replace(/\.(cmd|bat|ps1)$/i, '') : '—';
+    if (!base) return '—';
+    const label = base.replace(/\.(cmd|bat|ps1)$/i, '');
+    const alreadyNamed = /amd|fsr|fidelityfx|radeon/i.test(label);
+    return label + (entry && entry.amd && !alreadyNamed ? L(' · AMD', ' · AMD') : '');
   }
   function toolTitle(name){
     const raw = String(name || '');
@@ -1516,7 +1552,7 @@
     const updateDot = $('#updateDot');
     if (updateText) updateText.textContent = updates.length ? L(`有 ${updates.length} 个新版`, `${updates.length} updates available`) : L('已是最新', 'Up to date');
     if (updateSub) updateSub.textContent = updates.length
-      ? updates.map(b => `${buildTitle(b)} ${b.latestVersion}`).join(' · ')
+      ? updates.map(b => `${buildTitle(b)} ${b.latestVersion}${b.isFile ? L('（单文件）', ' (single-file)') : ''}`).join(' · ')
       : L(`${builds.length} 个构建已同步`, `${builds.length} builds synced`);
     if (updateDot) updateDot.className = 'dot ' + (updates.length ? (state.redDot ? 'test' : 'off') : 'ready');
   }
@@ -1565,8 +1601,7 @@
     if (!Array.isArray(list)) return;
     builds = list;
     if (!builds.some(b => b.id === state.selected)) {
-      const def = builds.find(b => b.isDefault) || builds[0];
-      state.selected = def ? def.id : '';
+      state.selected = builds.length ? builds[0].id : '';
     }
     const navCount = document.querySelector('.nav-count');
     if (navCount) navCount.textContent = builds.length;
@@ -1762,7 +1797,7 @@
     });
   }
 
-  function getSelected(){ return builds.find(b => b.id === state.selected) || builds[0] || null; }
+  function getSelected(){ return builds.find(b => b.id === state.selected) || null; }
   function getEntry(b){
     if (!b.entries || !b.entries.length) return { id:'none', label:'待接入', file:'—' };
     const picked = state.entries[b.id];
@@ -1777,12 +1812,24 @@
   function localToolFor(id){
     const items = Array.isArray(state.toolItems) ? state.toolItems : [];
     const match = {
-      worldsmith: /worldsmith|修改器/i,
-      swap: /l\s*&\s*d|l＆d|人物替换/i,
+      worldsmith: /worldsmith/i,
+      swap: /人物替换|protagonist|swap/i,
+      vcpd: /vcpd|警务|mdt/i,
       dlc: /dlc|解锁/i,
       hdr: /hdr/i
     }[id];
     return match ? (items.find(t => match.test(String(t.name || ''))) || null) : null;
+  }
+
+  function catalogKeyForTool(name){
+    const n = String(name || '').toLowerCase();
+    if (n.includes('vcpd') || n.includes('警务') || n.includes('mdt')) return 'vcpd';
+    if (n.includes('worldsmith')) return 'worldsmith';
+    if (n.includes('dlc') || n.includes('解锁')) return 'dlc';
+    if (n.includes('l&d') || n.includes('l＆d') || n.includes('人物替换') || n.includes('protagonist') || n.includes('swap')) return 'swap';
+    if (n.includes('hdr')) return 'hdr';
+    if (n.includes('修改器')) return 'worldsmith';
+    return '';
   }
 
   function toolHint(local){
@@ -1801,7 +1848,7 @@
     const q = state.search.trim().toLowerCase();
     const filtered = builds.filter(b => {
       if (!q) return true;
-      return `${b.folder || ''} ${b.family} ${b.version} ${b.desc} ${b.tag} ${b.status}`.toLowerCase().includes(q);
+      return `${b.displayName || ''} ${b.folder || ''} ${b.family} ${b.version} ${b.desc} ${b.tag} ${b.status}`.toLowerCase().includes(q);
     });
 
     if (!builds.length){
@@ -1838,12 +1885,56 @@
     });
   }
 
+  function detailToolRows(b){
+    const localTools = Array.isArray(state.toolItems) ? state.toolItems : [];
+    const detailTools = localTools.filter(item => item.installable !== false).map(item => {
+      const key = catalogKeyForTool(item.name);
+      const t = key ? toolCatalog[key] : null;
+      const compatible = !!(b && t && t.compat && (t.compat.includes(b.familyKey) || t.compat.includes(b.id)));
+      const fallback = {
+        name: item.name,
+        badge: String(item.name || 'TO').replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g,'').slice(0,2).toUpperCase() || 'TO',
+        accent: '#9aa0ff'
+      };
+      return { id:key || '', t:t || fallback, local:item, compatible:compatible };
+    });
+    return detailTools.length
+      ? detailTools.map(row => {
+          const t = row.t;
+          return `
+            <div class="tool-row" style="--accent:${t.accent}">
+              <span class="tool-icon">${t.badge}</span>
+              <span class="tool-copy"><strong>${escHtml(row.local.name || tr(t.name))}</strong><small>${escHtml(toolHint(row.local))}</small></span>
+              ${row.compatible ? `<span class="tool-chip">${escHtml(L('兼容', 'Compatible'))}</span>` : ''}
+              <button class="mini-btn" data-open-tool="${escHtml(row.local.folder || row.local.path || '')}" type="button">${escHtml(L('管理', 'Manage'))}</button>
+            </div>`;
+        }).join('')
+      : `<div class="tool-empty">${escHtml(L('当前工具目录没有扫描到可注入的工具。', 'No injectable tools were found in the selected tools folder.'))}</div>`;
+  }
+
   function renderDetail(){
     const b = getSelected();
     const panel = $('#detailPanel');
     if (!b){
       panel.style.removeProperty('--accent');
-      panel.innerHTML = `<div class="empty" style="margin:24px 0">${escHtml(L(!state.layerRoot ? '还没有选择兼容层目录，请先在设置里选择包含兼容层的文件夹。' : '当前兼容层目录没有构建。先在设置里选择包含兼容层的文件夹，或点“重新扫描”。', !state.layerRoot ? 'No compatibility folder selected. Choose a folder with builds in Settings.' : 'No builds in the selected compatibility folder. Choose a folder with builds in Settings, or click Rescan.'))}</div>`;
+      const msg = !state.layerRoot
+        ? '还没有选择兼容层目录，请先在设置里选择包含兼容层的文件夹。'
+        : (builds.length ? '还没有选择兼容层，请在左侧点一项再启动。' : '这个目录里没有扫到兼容层。');
+      const toolRows = detailToolRows(null);
+      panel.innerHTML = `<div class="empty" style="margin:24px 0">${escHtml(L(msg,
+        !state.layerRoot ? 'No compatibility folder selected. Choose a folder with builds in Settings.'
+          : (builds.length ? 'No build selected. Pick one on the left before launching.' : 'No builds were found in this folder.')))}</div>
+        <div class="tool-section">
+          <div class="section-label"><span>${escHtml(L('工具与补丁', 'Tools & Patches'))}</span></div>
+          <div class="tool-list-scroll">${toolRows}</div>
+        </div>`;
+      $$('[data-open-tool]', panel).forEach(el => {
+        el.addEventListener('click', () => {
+          const path = el.dataset.openTool;
+          if (!path) { showToast(L('这个工具没有可打开的文件。', 'This tool has no file to open.')); return; }
+          if (!hostPost({cmd:'openPath', path:path})) showToast(L('请从 GTA6 启动器里打开工具。', 'Open the tool from the GTA6 Launcher.'));
+        });
+      });
       const fs = $('#footerSelection');
       if (fs) fs.textContent = '—';
       const tc = $('#toolsCurrent');
@@ -1854,31 +1945,7 @@
     const selectedEntry = getEntry(b);
     panel.style.setProperty('--accent', b.accent);
 
-    const detailTools = b.tools.map(id => {
-      const t = toolCatalog[id];
-      const local = localToolFor(id);
-      return (t && local) ? { id:id, t:t, local:local } : null;
-    }).filter(Boolean);
-    const toolRows = detailTools.length
-      ? detailTools.map(row => {
-          const t = row.t;
-          const on = t.kind === 'toggle' && !!state.hdr[b.id];
-          return `
-            <div class="tool-row" style="--accent:${t.accent}">
-              <span class="tool-icon">${t.badge}</span>
-              <span class="tool-copy"><strong>${escHtml(row.local.name || tr(t.name))}</strong><small>${escHtml(toolHint(row.local))}</small></span>
-              <span class="tool-chip ${on ? '' : 'pending'}">${escHtml(t.kind === 'toggle' ? (on ? L('已开启', 'On') : L('可开启', 'Available')) : L('可安装', 'Installable'))}</span>
-              <button class="mini-btn" data-tool="${row.id}" type="button">${escHtml(t.kind === 'toggle' ? (on ? L('关闭 HDR10', 'Disable HDR10') : L('开启 HDR10', 'Enable HDR10')) : L('管理', 'Manage'))}</button>
-            </div>`;
-        }).join('')
-      : `<div class="tool-empty">${escHtml(L('当前工具目录没有扫描到这个构建可用的工具。', 'No tools for this build were found in the selected tools folder.'))}</div>`;
-    const swapNote = b.id !== 'original' && detailTools.length && !detailTools.some(row => row.id === 'swap')
-      ? `<div class="tool-note">${escHtml(L(`L&D 人物替换仅支持 CNF / Darner / Nerr；当前 ${b.family} 不挂载。`, `L&D Character Swap supports CNF / Darner / Nerr only; not mounted for ${b.family}.`))}</div>`
-      : '';
-    const hdrNote = b.id !== 'original' && detailTools.length && !detailTools.some(row => row.id === 'hdr')
-      ? `<div class="tool-note">${escHtml(L(`HDR10 仅支持 LARP / Gimzzy / DelusionFix / Nerr；当前 ${b.family} 的程序不带 HDR 开关。`, `HDR10 supports LARP / Gimzzy / DelusionFix / Nerr only; the ${b.family} build has no HDR switch.`))}</div>`
-      : '';
-
+    const toolRows = detailToolRows(b);
     const disabled = b.id === 'original';
     const statusClass = b.statusKey === 'ready' ? '' : b.statusKey;
     const hotkeyMarkup = b.hotkeys.length
@@ -1899,7 +1966,7 @@
             <div class="detail-version">${escHtml(headerVersion)}</div>
           </div>
         </div>
-        ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会解压覆盖，配置和缓存保留`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update extracts over the folder and keeps config/cache.`))}</span><button id="updateBtn" type="button">${escHtml(L(`更新到 ${b.latestVersion}`, `Update to ${b.latestVersion}`))}</button></div>` : ''}
+        ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(b.isFile ? L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会替换这个单文件启动器，旧文件进回收站`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update replaces this single-file launcher and sends the old file to the recycle bin.`) : L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会解压覆盖，配置和缓存保留`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update extracts over the folder and keeps config/cache.`))}</span><button id="updateBtn" type="button">${escHtml(L(`更新到 ${b.latestVersion}`, `Update to ${b.latestVersion}`))}</button></div>` : ''}
         ${hotkeyMarkup}
       </div>
 
@@ -1931,10 +1998,8 @@
       </div>
 
       <div class="tool-section">
-        <div class="section-label"><span>${escHtml(L('工具与补丁', 'Tools & Patches'))}</span><span>${escHtml(detailTools.length ? L(`${detailTools.length} 项可用`, `${detailTools.length} available`) : L('未扫描到', 'None scanned'))}</span></div>
-        ${toolRows}
-        ${swapNote}
-        ${hdrNote}
+        <div class="section-label"><span>${escHtml(L('工具与补丁', 'Tools & Patches'))}</span></div>
+        <div class="tool-list-scroll">${toolRows}</div>
       </div>
     `;
 
@@ -1973,6 +2038,13 @@
     $$('[data-tool]', panel).forEach(el => {
       el.addEventListener('click', () => installTool(el.dataset.tool));
     });
+    $$('[data-open-tool]', panel).forEach(el => {
+      el.addEventListener('click', () => {
+        const path = el.dataset.openTool;
+        if (!path) { showToast(L('这个工具没有可打开的文件。', 'This tool has no file to open.')); return; }
+        if (!hostPost({cmd:'openPath', path:path})) showToast(L('请从 GTA6 启动器里打开工具。', 'Open the tool from the GTA6 Launcher.'));
+      });
+    });
 
     $('#footerSelection').textContent = buildTitle(b);
     $('#toolsCurrent').innerHTML = `${escHtml(L('当前：', 'Current: '))}<strong>${escHtml(buildTitle(b))}</strong>`;
@@ -1993,15 +2065,18 @@
 
     const grid = $('#toolGrid');
     const manual = $('#manualGrid');
-    if (!grid || !manual) return;
+    const external = $('#externalGrid');
+    if (!grid || !manual || !external) return;
 
     const escTool = (s) => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     const findTool = (name) => {
       const n = String(name || '').toLowerCase();
-      if (n.includes('worldsmith') || n.includes('修改器')) return toolCatalog.worldsmith;
-      if (n.includes('l&d') || n.includes('l＆d') || n.includes('人物替换')) return toolCatalog.swap;
+      if (n.includes('vcpd') || n.includes('警务') || n.includes('mdt')) return toolCatalog.vcpd;
+      if (n.includes('worldsmith')) return toolCatalog.worldsmith;
       if (n.includes('dlc') || n.includes('解锁')) return toolCatalog.dlc;
+      if (n.includes('l&d') || n.includes('l＆d') || n.includes('人物替换') || n.includes('protagonist') || n.includes('swap')) return toolCatalog.swap;
       if (n.includes('hdr')) return toolCatalog.hdr;
+      if (n.includes('修改器')) return toolCatalog.worldsmith;
       return null;
     };
     const findManual = (name) => {
@@ -2026,52 +2101,48 @@
     const baseName = (path) => String(path || '').split(/[\\/]/).pop() || '';
 
     const local = Array.isArray(state.toolItems) ? state.toolItems : [];
-    const installItems = local.filter(t => t.installable !== false);
-    const manualItems = local.filter(t => t.installable === false);
+    const installItems = local.filter(t => t.installable === true);
+    const manualItems = local.filter(t => t.installable !== true && t.injectable !== false);
+    const externalItems = local.filter(t => t.injectable === false);
 
-    const cardFor = (item, isManual) => {
-      const known = isManual ? findManual(item.name) : findTool(item.name);
+    const cardFor = (item, mode) => {
+      const isManual = mode === 'manual';
+      const isExternal = mode === 'external';
+      const known = isManual ? findManual(item.name) : (isExternal ? findManual(item.name) : findTool(item.name));
       const title = String(item.name || '').trim() || L('未命名工具', 'Unnamed tool');
       const badge = (known && known.badge) || initials(title);
       const accent = (known && known.accent) || accentFor(title);
       const summaryText = item.summary ? tr(String(item.summary).trim()) : '';
-      const subParts = [];
-      if (item.group) subParts.push(toolGroupLabel(item.group));
-      if (item.entry) subParts.push(entryFileLabel({ file:item.entry }));
-      const sub = subParts.join(' · ');
       const desc = summaryText;
       let chips = '';
       if (isManual) {
-        chips = `<span class="compat-chip">${escTool(L('手动注入', 'Manual injection'))}</span><span class="compat-chip">${escTool(L('启动器只代开', 'Launcher opens only'))}</span>`;
+        chips = `<span class="compat-chip">${escTool(L('手动注入', 'Manual injection'))}</span>`;
+      } else if (isExternal) {
+        chips = `<span class="compat-chip">${escTool(L('单独打开', 'Standalone'))}</span>`;
       } else if (known && known.compat) {
-        chips = known.compat.map(id => builds.find(b => b.id === id)).filter(Boolean)
-          .map(b => `<span class="compat-chip">${escTool(b.family)}</span>`).join('') + `<span class="compat-chip">${escTool(L('本地扫描', 'Local scan'))}</span>`;
+        chips = known.compat.map(id => builds.find(b => b.familyKey === id || b.id === id)).filter(Boolean)
+          .map(b => `<span class="compat-chip">${escTool(b.family)}</span>`).join('');
       } else {
-        chips = `<span class="compat-chip">${escTool(current ? current.family : L('未选择', 'None'))}</span><span class="compat-chip">${escTool(L('本地扫描', 'Local scan'))}</span>`;
+        chips = `<span class="compat-chip">${escTool(current ? current.family : L('未选择', 'None'))}</span>`;
       }
       if (item.updateAvailable && state.redDot) {
         chips += `<span class="update-chip">${escTool(L('新版 ', 'New ') + (item.latestVersion || ''))}</span>`;
       }
-      const button = isManual
+      const button = isManual || isExternal
         ? (item.entry ? L('打开工具', 'Open tool') : L('打开工具目录', 'Open tools folder'))
         : L('打开工具目录', 'Open tools folder');
-      const note = isManual
-        ? L('手动注入 · 启动器只代开 · 不自动装', 'Manual injection · launcher opens only · no auto-install')
-        : L(`来自工具目录 · ${toolGroupLabel(item.group)}`, `From tools folder · ${toolGroupLabel(item.group)}`);
       return `
         <article class="tool-card" style="--accent:${accent}">
           <div class="tool-card-head">
             <span class="tool-badge">${escTool(badge)}</span>
             <div>
               <h3>${escTool(title)}</h3>
-              <div class="tool-sub">${escTool(sub)}</div>
             </div>
           </div>
           <p>${escTool(desc)}</p>
           <div class="compat-list">${chips}</div>
           <footer>
             <button class="tool-install" data-open-tool="${escTool(item.path || '')}" type="button">${escTool(button)}</button>
-            <div class="tool-install-note">${escTool(note)}</div>
           </footer>
         </article>`;
     };
@@ -2083,10 +2154,12 @@
         <button class="tool-install" data-open-tools="1" type="button" style="max-width:220px;margin:12px auto 0">${escTool(L('打开工具目录', 'Open tools folder'))}</button>
       </div>`;
 
-    grid.innerHTML = installItems.map(item => cardFor(item, false)).join('')
+    grid.innerHTML = installItems.map(item => cardFor(item, 'install')).join('')
       || emptyCard(L('当前工具目录没有扫描到可安装工具。', 'No installable tools were found in the selected tools folder.'), '⌁');
-    manual.innerHTML = manualItems.map(item => cardFor(item, true)).join('')
-      || emptyCard(L('当前工具目录没有扫描到手动工具。', 'No manual tools were found in the selected tools folder.'), '⌁');
+    manual.innerHTML = manualItems.map(item => cardFor(item, 'manual')).join('')
+      || emptyCard(L('当前工具目录没有扫描到手动注入工具。', 'No manual-injection tools were found in the selected tools folder.'), '⌁');
+    external.innerHTML = externalItems.map(item => cardFor(item, 'external')).join('')
+      || emptyCard(L('当前工具目录没有扫描到外部工具。', 'No standalone tools were found in the selected tools folder.'), '⌁');
 
     $$('[data-open-tool]').forEach(el => {
       el.addEventListener('click', () => {
@@ -2422,6 +2495,11 @@
     "启动器会扫描工具目录，能识别的直接列出来；需要手动注入的放在下面，只代开，不替你点注入。": "The launcher scans the tools folder and lists what it recognises. Manual injectors sit below; the launcher only opens them, never injects for you.",
     "可安装工具": "Installable tools",
     "可安装": "Installable",
+    "手动注入工具": "Manual-injection tools",
+    "单独打开 / 外部工具": "Standalone / external tools",
+    "单独打开": "Standalone",
+    "当前工具目录没有扫描到手动注入工具。": "No manual-injection tools were found in the selected tools folder.",
+    "当前工具目录没有扫描到外部工具。": "No standalone tools were found in the selected tools folder.",
     "工具目录扫描": "Scanned from tools folder",
     "手动工具": "Manual tools",
     "启动器只代开，不自动注入": "Launcher opens only, no auto-injection",
@@ -2434,8 +2512,8 @@
     "启动行为": "Startup behavior",
     "隐藏 CMD / PowerShell 窗口": "Hide CMD / PowerShell windows",
     "只保留启动器和游戏窗口，日志写文件": "Keep only the launcher and game windows; logs go to a file",
-    "启动后最小化启动器": "Minimize launcher after launch",
-    "游戏起来后收进托盘，不抢焦点": "Tucks into the tray once the game starts; does not steal focus",
+    "启动后最小化到托盘": "Minimize to tray after launch",
+    "开启收进托盘，关闭收进任务栏，不抢焦点": "On: tuck into the tray. Off: minimize to the taskbar without stealing focus.",
     "关闭时最小化到托盘": "Minimize to tray on close",
     "点关闭不退出，继续后台监控更新": "Close keeps it running in the background for update monitoring",
     "界面语言": "Interface language",
@@ -2616,8 +2694,8 @@
     [/^更新到 v(.+)$/, "Update to v$1"],
     [/^启动\s+(.+)$/, "Launch $1"],
     [/^打开\s+(.+)$/, "Open $1"],
-    [/^扫描自 victory\\(.+?)；启动器只负责选层、写默认层和隐藏命令行。$/, "Scanned from victory\\$1; the launcher only selects layers, writes the default layer and hides console windows."],
-    [/^扫描自\s+(.+?)\\(.+?)；启动器只负责选层、写默认层和隐藏命令行。$/, "Scanned from $1\\$2; the launcher only selects layers, writes the default layer and hides console windows."],
+    [/^扫描自 victory\\(.+?)；启动器只负责启动和记录日志。$/, "Scanned from victory\\$1; the launcher only launches it and keeps a log."],
+    [/^扫描自\s+(.+?)\\(.+?)；启动器只负责启动和记录日志。$/, "Scanned from $1\\$2; the launcher only launches it and keeps a log."],
     [/^已重新扫描\s*(.+?)\s*目录$/, "Rescanned $1 folder"],
     [/^已打开\s*(.+?)，按包内说明手动注入。$/, "Opened $1; follow the package notes to inject."],
     [/^工具目录里没有扫描到\s*(.+?)，请先在设置里选择工具目录。$/, "$1 was not found in the tools folder. Choose the tools folder in Settings first."],
@@ -2861,7 +2939,55 @@
     minimizeAfterLaunchSwitch.setAttribute('aria-pressed', state.minimizeAfterLaunch ? 'true' : 'false');
   }
 
+  // 滚动优先级：大窗永远先滚；大窗到底/到顶后，剩下的滚动才交给鼠标所在的小窗。
+  function installWheelPriority(){
+    const mainScroller = () => document.querySelector('.content');
+    const wheelStep = (event, scroller) => {
+      const line = 16;
+      const page = Math.max(1, scroller.clientHeight - 12);
+      if (event.deltaMode === 1) return event.deltaY * line;
+      if (event.deltaMode === 2) return event.deltaY * page;
+      return event.deltaY;
+    };
+    const hasScrollbar = (el) => !!el && el.scrollHeight > el.clientHeight + 1;
+    const atEdge = (el, delta) => {
+      if (!hasScrollbar(el)) return true;
+      const max = el.scrollHeight - el.clientHeight;
+      if (delta > 0) return el.scrollTop >= max - 1;
+      if (delta < 0) return el.scrollTop <= 1;
+      return true;
+    };
+    document.addEventListener('wheel', (event) => {
+      if (event.defaultPrevented || event.ctrlKey) return;
+      const delta = event.deltaY;
+      if (!delta) return;
+      const main = mainScroller();
+      const target = event.target;
+      const nested = target && target.closest
+        ? target.closest('.tool-list-scroll, .build-list, .detail-panel')
+        : null;
+
+      // 第一步永远是主页：主页还能动，就只动主页。
+      if (hasScrollbar(main) && !atEdge(main, delta)) {
+        event.preventDefault();
+        main.scrollTop += wheelStep(event, main);
+        return;
+      }
+
+      // 主页已经到底/到顶，才把剩下的滚动交给鼠标所在的小栏。
+      if (hasScrollbar(nested)) {
+        event.preventDefault();
+        nested.scrollTop += wheelStep(event, nested);
+        return;
+      }
+
+      // 主页没有滚动条，或已经到头且鼠标不在小栏上，就不让滚动落到别处。
+      if (hasScrollbar(main)) event.preventDefault();
+    }, { passive:false });
+  }
+
   // 初始化
+  installWheelPriority();
   renderBuildList();
   renderDetail();
   renderVersions();

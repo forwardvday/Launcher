@@ -185,7 +185,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.4";
+        private const string LauncherVersion = "1.5";
         private const string LauncherManifestUrl = "https://raw.githubusercontent.com/forwardvday/Launcher/main/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
@@ -199,7 +199,6 @@ namespace GTA6Launcher
         private WebView2 web;
         private bool webReady;
         private string lastUpdateSignature = "";
-        private string defaultLayer;
         private System.Windows.Forms.Timer updateTimer;
         private System.Windows.Forms.Timer repoUpdateTimer;
         private readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -309,6 +308,7 @@ namespace GTA6Launcher
                 repoDebounce.Stop();
                 SendLayers(null);
             };
+
             ApplyIntervalMode();
             ApplyRepoIntervalMode();
         }
@@ -432,7 +432,7 @@ namespace GTA6Launcher
                     victoryRoot = layers;
                     gameRoot = GameRootFromLayers(layers);
                 }
-                if (tools.Length > 0) toolsRoot = tools;
+                if (tools.Length > 0) toolsRoot = NormalizeToolsRoot(tools);
                 if (!hasConfigured && (victoryRoot.Length > 0 || toolsRoot.Length > 0)) SaveDirs();
             }
             catch { }
@@ -1025,12 +1025,13 @@ namespace GTA6Launcher
             try
             {
                 List<Dictionary<string, object>> list = ScanLayers();
+                List<Dictionary<string, object>> tools = ScanToolFolder();
                 Dictionary<string, object> msg = new Dictionary<string, object>();
                 msg["cmd"] = "layers";
                 msg["list"] = list;
-                msg["tools"] = ScanToolFolder();
+                msg["tools"] = tools;
                 web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
-                if (!string.IsNullOrEmpty(toast)) Toast(toast);
+                if (!string.IsNullOrEmpty(toast)) Toast(toast + " · 工具 " + tools.Count + " 个");
                 int updates = 0;
                 string updateNames = "";
                 string signature = "";
@@ -1050,7 +1051,7 @@ namespace GTA6Launcher
                     Toast("仓库里有 " + updates + " 个新版：" + updateNames + "，请自行替换版本目录。");
                 }
                 if (updates == 0) lastUpdateSignature = "";
-                Boot.Trace("layers " + list.Count + " default=" + (defaultLayer == null ? "" : defaultLayer));
+                Boot.Trace("layers " + list.Count);
             }
             catch (Exception ex)
             {
@@ -1059,8 +1060,7 @@ namespace GTA6Launcher
         }
 
         private void Toast(string text)
-        {
-            try
+        {            try
             {
                 if (!webReady) return;
                 Dictionary<string, object> msg = new Dictionary<string, object>();
@@ -1071,43 +1071,69 @@ namespace GTA6Launcher
             catch { }
         }
 
-        private string ReadDefault()
+        private string ReadLastUsed()
         {
             if (string.IsNullOrEmpty(victoryRoot)) return "";
             try
             {
-                string p = Path.Combine(victoryRoot, "default-layer.txt");
-                if (File.Exists(p))
-                {
-                    string s = File.ReadAllText(p).Trim();
-                    if (s.Length > 0) return s;
-                }
+                string p = Path.Combine(victoryRoot, "last-used.txt");
+                if (!File.Exists(p)) return "";
+                return File.ReadAllText(p).Trim();
             }
-            catch { }
-            return "";
+            catch { return ""; }
+        }
+
+        private void WriteLastUsed(string name)
+        {
+            if (string.IsNullOrEmpty(victoryRoot) || string.IsNullOrEmpty(name)) return;
+            try
+            {
+                File.WriteAllText(Path.Combine(victoryRoot, "last-used.txt"), name, new UTF8Encoding(false));
+                Boot.Trace("last used " + name);
+            }
+            catch (Exception ex) { Boot.Trace("write last used fail " + ex.Message); }
         }
 
         private List<Dictionary<string, object>> ScanLayers()
         {
             List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
-            defaultLayer = ReadDefault();
-            if (!Directory.Exists(victoryRoot)) { defaultLayer = ""; return list; }
+            if (!Directory.Exists(victoryRoot)) return list;
 
             string[] dirs = Directory.GetDirectories(victoryRoot);
+            string lastUsed = ReadLastUsed();
             for (int i = 0; i < dirs.Length; i++)
             {
                 string dir = dirs[i];
                 string name = Path.GetFileName(dir);
                 if (string.Equals(name, "工具", StringComparison.OrdinalIgnoreCase)) continue;
                 if (string.Equals(name, "备份", StringComparison.OrdinalIgnoreCase)) continue;
-                if (!HasLayerEntry(LayerBodyRoot(dir))) continue;
+                if (ScanLayerGeneric(dir) == null) continue;
 
                 Dictionary<string, object> layer = BuildLayer(dir, name);
-                if (layer != null) list.Add(layer);
+                if (layer != null)
+                {
+                    layer["lastUsed"] = string.Equals(name, lastUsed, StringComparison.OrdinalIgnoreCase);
+                    list.Add(layer);
+                }
             }
 
-            // 不再按同一家只留最新版。用户选择哪个目录，就把目录里扫到的每一项都列出来；
-            // 精确 build 相同的重复目录也保留，由用户自己判断要保留哪一份。
+            // 根目录里直接放一个 exe，也当成单文件启动项显示；它不需要有子目录。
+            string[] rootFiles = Directory.GetFiles(victoryRoot);
+            for (int i = 0; i < rootFiles.Length; i++)
+            {
+                string file = rootFiles[i];
+                if (!IsStandaloneExeFile(file)) continue;
+                Dictionary<string, object> layer = BuildFileLayer(file);
+                if (layer != null)
+                {
+                    string name = Path.GetFileName(file);
+                    layer["lastUsed"] = string.Equals(name, lastUsed, StringComparison.OrdinalIgnoreCase);
+                    list.Add(layer);
+                }
+            }
+
+            // 不再按同一家只留最新版，也不保存或推断任何默认层。
+            // 目录里扫到的每一项都列出来，用户自己点哪一项就用哪一项。
             list.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
                 int oa = FamilyOrder(Convert.ToString(a["family"]));
@@ -1120,17 +1146,6 @@ namespace GTA6Launcher
                     StringComparison.OrdinalIgnoreCase);
             });
 
-            bool seenDefault = false;
-            for (int i = 0; i < list.Count; i++)
-            {
-                if (Convert.ToBoolean(list[i]["isDefault"])) seenDefault = true;
-            }
-            if (!seenDefault && list.Count > 0)
-            {
-                list[0]["isDefault"] = true;
-                defaultLayer = Convert.ToString(list[0]["id"]);
-            }
-            if (list.Count == 0) defaultLayer = "";
             return list;
         }
 
@@ -1149,59 +1164,225 @@ namespace GTA6Launcher
         {
             string family = FamilyFrom(name);
             string version = VersionFrom(name);
-            string key = FamilyKeyOf(name);
-            bool isAmd = key == "larp-amd";
-            dir = LayerBodyRoot(dir);
+            LayerScanInfo scan = ScanLayerGeneric(dir);
+            if (scan == null) return null;
+            dir = scan.Root;
 
-            List<Dictionary<string, object>> entries = new List<Dictionary<string, object>>();
-            string genericExe = FindLayerExe(dir);
-            if (File.Exists(Path.Combine(dir, "larp-nerr.exe")))
-                entries.Add(Entry("gui", "larp-nerr.exe", "larp-nerr.exe"));
-            if (File.Exists(Path.Combine(dir, "series-x.cmd")))
-                entries.Add(Entry("x", "Series X", "series-x.cmd"));
-            if (File.Exists(Path.Combine(dir, "series-s.cmd")))
-                entries.Add(Entry("s", "Series S", "series-s.cmd"));
-            if (File.Exists(Path.Combine(dir, "darner.exe")))
-                entries.Add(Entry("console", "darner.exe", "darner.exe"));
-            if (File.Exists(Path.Combine(dir, "play.cmd")))
-                entries.Add(Entry("menu", "菜单", "play.cmd"));
-            if (entries.Count == 0 && genericExe.Length > 0)
-                entries.Add(Entry("exe", Path.GetFileName(genericExe), Path.GetFileName(genericExe)));
-            if (entries.Count == 0) return null;
+            string key = KeyFor(family, name);
+            if (!IsKnownFamilyKey(key))
+            {
+                string project = ProjectNameFrom(dir, family);
+                if (project.Length > 0)
+                {
+                    family = project;
+                    key = KeyFor(family, name);
+                }
+            }
+            bool folderAmd = key.EndsWith("-amd", StringComparison.OrdinalIgnoreCase);
+            bool docsAmd = DocsLookAmd(dir, scan.Root);
+            bool allEntryAmd = true;
+            for (int i = 0; i < scan.Entries.Count; i++)
+            {
+                if (!Convert.ToBoolean(scan.Entries[i]["amd"])) { allEntryAmd = false; break; }
+            }
+            bool isAmd = folderAmd || docsAmd || (scan.Entries.Count > 0 && allEntryAmd);
+
+            List<Dictionary<string, object>> entries = scan.Entries;
+            if (folderAmd || docsAmd)
+            {
+                for (int i = 0; i < entries.Count; i++) entries[i]["amd"] = true;
+            }
+            List<Dictionary<string, object>> hotkeys = MergeHotkeys(Hotkeys(key), scan.Hotkeys);
+
+            string desc = Desc(key);
+            if (string.IsNullOrEmpty(desc) || desc == "兼容层 · 扫描目录")
+            {
+                string keys = HotkeyKeys(hotkeys);
+                desc = family + (keys.Length > 0 ? " · " + keys + " 菜单" : " · 直接启动");
+            }
 
             bool isDarner = key == "darner";
+            bool known = IsKnownFamilyKey(key);
+            string tag = Tag(key);
+            if (tag == "兼容层") tag = family;
+            string accent = Accent(key);
+            if (accent == "#9a9aab" || string.IsNullOrEmpty(accent)) accent = ProjectAccent(family);
+            string shownVersion = CleanDisplayVersion(version);
+
             Dictionary<string, object> layer = new Dictionary<string, object>();
             layer["id"] = name;
             layer["folder"] = name;
+            layer["displayName"] = known ? name : family;
             layer["family"] = family;
             layer["familyKey"] = key;
             layer["badge"] = Badge(family);
             layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
             layer["version"] = isAmd
-                ? (version.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0 ? version : "AMD " + version)
-                : version;
-            layer["exactVersion"] = BuildExact(dir, version);
-            layer["desc"] = Desc(key);
-            layer["tag"] = Tag(key);
+                ? (shownVersion.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0 ? shownVersion : "AMD " + shownVersion)
+                : shownVersion;
+            layer["exactVersion"] = BuildExact(dir, shownVersion);
+            layer["desc"] = desc;
+            layer["tag"] = tag;
             layer["status"] = isDarner ? "测试" : "就绪";
             layer["statusKey"] = isDarner ? "test" : "ready";
-            layer["accent"] = Accent(key);
-            layer["build"] = BuildExact(dir, version);
+            layer["accent"] = accent;
+            layer["build"] = BuildExact(dir, shownVersion);
             layer["buildDetail"] = BuildText(dir, name);
             layer["size"] = "—";
-            layer["hotkeys"] = Hotkeys(key);
+            layer["hotkeys"] = hotkeys;
             layer["tools"] = Tools(key);
-            layer["note"] = "扫描自 " + LayerRootName() + "\\" + name + "；启动器只负责选层、写默认层和隐藏命令行。";
+            layer["note"] = "扫描自 " + LayerRootName() + "\\" + name + "；启动器只负责启动和记录日志。";
             layer["entry"] = Convert.ToString(entries[0]["id"]);
             layer["entries"] = entries;
-            layer["isDefault"] = string.Equals(name, defaultLayer, StringComparison.OrdinalIgnoreCase);
+            layer["lastUsed"] = false;
 
-            UpdateInfo update = FindUpdate(key, version);
+            UpdateInfo update = FindUpdate(family, key, version, name);
             layer["updateAvailable"] = update != null;
-            layer["latestVersion"] = update != null ? (isAmd ? "AMD " + update.Version : update.Version) : (isAmd ? "AMD " + version : version);
+            layer["latestVersion"] = update != null ? ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : (isAmd ? "AMD " + shownVersion : shownVersion);
             layer["latestPackage"] = update != null ? update.PackagePath : "";
-            layer["updateNote"] = update != null ? "本地源码仓库已有 " + (isAmd ? "AMD " + update.Version : update.Version) : "";
+            layer["updateNote"] = update != null ? "本地源码仓库已有 " + ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : "";
             return layer;
+        }
+
+        private static bool IsStandaloneExeFile(string file)
+        {
+            if (!File.Exists(file)) return false;
+            if (!string.Equals(Path.GetExtension(file), ".exe", StringComparison.OrdinalIgnoreCase)) return false;
+            string name = Path.GetFileName(file).ToLowerInvariant();
+            if (name.StartsWith(".")) return false;
+            if (name == "gta6.exe") return false;
+            if (name.Contains("unins") || name.Contains("uninstall")) return false;
+            return true;
+        }
+
+        private Dictionary<string, object> BuildFileLayer(string file)
+        {
+            string name = Path.GetFileName(file);
+            string family = FamilyFrom(name);
+            string version = VersionFrom(name);
+            string key = KeyFor(family, name);
+            bool installer = name.IndexOf("setup", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("installer", StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("install", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isAmd = key.EndsWith("-amd", StringComparison.OrdinalIgnoreCase) || IsAmdEntryFile(file);
+
+            string product = "";
+            try
+            {
+                FileVersionInfo vi = FileVersionInfo.GetVersionInfo(file);
+                product = CleanProjectName(vi.ProductName);
+                if (product.Length == 0) product = CleanProjectName(vi.FileDescription);
+            }
+            catch { }
+            if (product.Length > 0) family = product;
+            if (family.Length == 0) family = Path.GetFileNameWithoutExtension(name);
+
+            bool known = IsKnownFamilyKey(key);
+            string shownVersion = CleanDisplayVersion(version);
+            string tag = Tag(key);
+            if (tag == "兼容层") tag = family;
+            string accent = Accent(key);
+            if (accent == "#9a9aab" || string.IsNullOrEmpty(accent)) accent = ProjectAccent(family);
+
+            Dictionary<string, object> entry = new Dictionary<string, object>();
+            entry["id"] = name;
+            entry["label"] = name;
+            entry["file"] = name;
+            entry["amd"] = isAmd;
+
+            Dictionary<string, object> layer = new Dictionary<string, object>();
+            layer["id"] = name;
+            layer["folder"] = name;
+            layer["displayName"] = known ? name : family;
+            layer["family"] = family;
+            layer["familyKey"] = key;
+            layer["badge"] = Badge(family);
+            layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
+            layer["version"] = isAmd
+                ? (shownVersion.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0 ? shownVersion : "AMD " + shownVersion)
+                : shownVersion;
+            layer["exactVersion"] = shownVersion;
+            layer["desc"] = family + (installer ? " · 单文件安装器" : " · 单文件启动器");
+            layer["tag"] = installer ? "安装器" : tag;
+            layer["status"] = "就绪";
+            layer["statusKey"] = "ready";
+            layer["accent"] = accent;
+            layer["build"] = shownVersion;
+            layer["buildDetail"] = name;
+            layer["size"] = FileSizeText(file);
+            layer["hotkeys"] = new List<Dictionary<string, object>>();
+            layer["tools"] = new List<Dictionary<string, object>>();
+            layer["note"] = "扫描自 " + LayerRootName() + "\\" + name + (installer ? "；单文件安装器，直接运行这个 exe。" : "；单文件启动器，直接运行这个 exe。");
+            layer["entry"] = name;
+            layer["entries"] = new List<Dictionary<string, object>> { entry };
+            layer["lastUsed"] = false;
+            layer["isFile"] = true;
+            UpdateInfo update = installer ? null : FindUpdate(family, key, version, name, true);
+            layer["updateAvailable"] = update != null;
+            layer["latestVersion"] = update != null ? ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : layer["version"];
+            layer["latestPackage"] = update != null ? update.PackagePath : "";
+            layer["updateNote"] = update != null ? "本地源码仓库已有 " + ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : "";
+            return layer;
+        }
+
+        private static string FileSizeText(string file)
+        {
+            try
+            {
+                long size = new FileInfo(file).Length;
+                if (size >= 1024L * 1024 * 1024) return (size / (1024.0 * 1024 * 1024)).ToString("0.0") + " GB";
+                if (size >= 1024L * 1024) return (size / (1024.0 * 1024)).ToString("0.0") + " MB";
+                if (size >= 1024L) return (size / 1024.0).ToString("0.0") + " KB";
+                return size + " B";
+            }
+            catch { return "—"; }
+        }
+
+        private static string HotkeyKeys(List<Dictionary<string, object>> hotkeys)
+        {
+            List<string> keys = new List<string>();
+            for (int i = 0; i < hotkeys.Count; i++)
+            {
+                string k = Convert.ToString(hotkeys[i]["key"]);
+                if (k.Length > 0) keys.Add(k);
+            }
+            return string.Join("/", keys.ToArray());
+        }
+
+        private static List<Dictionary<string, object>> MergeHotkeys(
+            List<Dictionary<string, object>> known,
+            List<Dictionary<string, object>> scanned)
+        {
+            List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
+            for (int i = 0; i < known.Count; i++)
+            {
+                Dictionary<string, object> item = new Dictionary<string, object>();
+                item["key"] = Convert.ToString(known[i]["key"]);
+                item["label"] = Convert.ToString(known[i]["label"]);
+                list.Add(item);
+            }
+            for (int i = 0; i < scanned.Count; i++)
+            {
+                string key = Convert.ToString(scanned[i]["key"]);
+                string label = Convert.ToString(scanned[i]["label"]);
+                bool found = false;
+                for (int j = 0; j < list.Count; j++)
+                {
+                    if (!string.Equals(Convert.ToString(list[j]["key"]), key, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (HotkeyRank(label) > HotkeyRank(Convert.ToString(list[j]["label"])))
+                        list[j]["label"] = label;
+                    found = true;
+                    break;
+                }
+                if (!found)
+                {
+                    Dictionary<string, object> item = new Dictionary<string, object>();
+                    item["key"] = key;
+                    item["label"] = label;
+                    list.Add(item);
+                }
+            }
+            return list;
         }
 
         private sealed class UpdateInfo
@@ -1209,63 +1390,484 @@ namespace GTA6Launcher
             public string Version;
             public string PackagePath;
             public string FamilyKey;
+            public bool Amd;
+            public int Rank;
         }
 
-        private UpdateInfo FindUpdate(string key, string installedVersion)
+        private sealed class PackageMeta
         {
-            string dir = RepoDir(key);
-            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return null;
+            public string Project;
+            public string Version;
+            public string Kind;
+        }
+
+        private UpdateInfo FindUpdate(string family, string key, string installedVersion, string installedName, bool preferExe = false)
+        {
+            List<string> dirs = RepoDirs(key, family, installedName);
+            if (dirs.Count == 0) return null;
 
             string compareInstalled = installedVersion;
             // CNF-Larp 的目录名 v2.0 是整合包编号，实际 build 是 2026.12.05.11.18。
             if (key == "cnf" && string.Equals(installedVersion, "v2.0", StringComparison.OrdinalIgnoreCase))
                 compareInstalled = "v2026.12.05.11.18";
 
+            bool knownKey = IsKnownPackageKey(key);
+            bool isDarner = key == "darner";
             UpdateInfo best = null;
-            string[] files = Directory.GetFiles(dir);
-            for (int i = 0; i < files.Length; i++)
+            for (int d = 0; d < dirs.Count; d++)
             {
-                string name = Path.GetFileName(files[i]);
-                if (!IsPackageFor(key, name)) continue;
-                string v = FileVersion(name);
-                if (v.Length == 0) continue;
-                if (CompareVersions(v, compareInstalled) <= 0) continue;
-                if (best == null || CompareVersions(v, best.Version) > 0)
+                string dir = dirs[d];
+                if (!Directory.Exists(dir)) continue;
+                string[] files = Directory.GetFiles(dir);
+                for (int i = 0; i < files.Length; i++)
                 {
-                    best = new UpdateInfo();
-                    best.Version = v;
-                    best.PackagePath = files[i];
-                    best.FamilyKey = key;
+                    string name = Path.GetFileName(files[i]);
+                    PackageMeta meta = ReadPackageMeta(files[i]);
+                    bool matches = IsPackageFor(key, name);
+                    if (!matches && !knownKey)
+                        matches = IsPackageForProject(family, installedName, files[i], name, meta);
+                    if (!matches && !knownKey)
+                        matches = IsPackageForFamily(family, name);
+                    if (!matches) continue;
+                    if (!IsUsablePackage(files[i], isDarner)) continue;
+                    string v = FileVersion(name);
+                    if (!knownKey && meta.Version.Length > 0)
+                    {
+                        // 包名里没有版本号时，用包内 BUILD/README 开头的版本。
+                        if (v.Length == 0) v = meta.Version;
+                    }
+                    if (v.Length == 0) continue;
+                    int cmp = CompareVersions(v, compareInstalled);
+                    if (cmp <= 0) continue;
+                    int rank = PackageRank(files[i], meta.Kind, preferExe);
+                    if (best == null
+                        || CompareVersions(v, best.Version) > 0
+                        || (CompareVersions(v, best.Version) == 0 && rank < best.Rank))
+                    {
+                        best = new UpdateInfo();
+                        best.Version = v;
+                        best.PackagePath = files[i];
+                        best.FamilyKey = key;
+                        best.Amd = PackageLooksAmd(files[i]);
+                        best.Rank = rank;
+                    }
                 }
             }
             return best;
         }
 
-        private string RepoDir(string key)
+        private List<string> RepoDirs(string key, string family, string installedName)
         {
+            List<string> list = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             string root = (repoRoot ?? "").Trim();
-            if (root.Length == 0) return "";
-            if (key == "larp") return Path.Combine(root, "LARP");
-            if (key == "larp-amd") return Path.Combine(root, "LARP");
-            if (key == "larp-linux") return Path.Combine(root, "LARP");
-            if (key == "cnf") return Path.Combine(root, "CNF-Larp");
-            if (key == "nerr") return Path.Combine(root, "CNF-Larp-Nerr");
-            if (key == "darner") return Path.Combine(root, "Darner");
-            if (key == "delusion") return Path.Combine(root, "DelusionFix");
-            if (key == "gimzzy") return Path.Combine(root, "Gimzzy");
-            return "";
+            if (root.Length == 0 || !Directory.Exists(root)) return list;
+
+            string mapped = MappedRepoDir(key, root);
+            if (mapped.Length > 0 && Directory.Exists(mapped) && seen.Add(Path.GetFullPath(mapped)))
+                list.Add(mapped);
+
+            string[] tokens = ProjectTokens(family, installedName);
+            if (tokens.Length == 0) return list;
+
+            // 仓库可能把项目放在根目录，也可能像“其他项目”这样只多一层。
+            // 同名的项目目录可能不止一个，全部收进来，后面的版本比较会选最高的包。
+            List<string> candidates = RepoCandidateDirs(root);
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (ProjectDirScore(Path.GetFileName(candidates[i]), tokens) <= 0) continue;
+                if (seen.Add(Path.GetFullPath(candidates[i]))) list.Add(candidates[i]);
+            }
+            if (list.Count > 0) return list;
+
+            // 目录名和项目名对不上时，直接扫目录里的包名。
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                string[] files = Directory.GetFiles(candidates[i]);
+                for (int j = 0; j < files.Length; j++)
+                {
+                    if (IsPackageForProject(family, installedName, files[j], Path.GetFileName(files[j]))
+                        && IsUsablePackage(files[j], false))
+                    {
+                        if (seen.Add(Path.GetFullPath(candidates[i]))) list.Add(candidates[i]);
+                        break;
+                    }
+                }
+            }
+            return list;
+        }
+
+        private static string MappedRepoDir(string key, string root)
+        {
+            string mapped = "";
+            if (key == "larp") mapped = Path.Combine(root, "LARP");
+            else if (key == "larp-amd") mapped = Path.Combine(root, "LARP");
+            else if (key == "larp-linux") mapped = Path.Combine(root, "LARP");
+            else if (key == "larpcity" || key == "larpcity-amd") mapped = Path.Combine(root, "LarpCity");
+            else if (key == "cnf") mapped = Path.Combine(root, "CNF-Larp");
+            else if (key == "nerr") mapped = Path.Combine(root, "CNF-Larp-Nerr");
+            else if (key == "darner") mapped = Path.Combine(root, "Darner");
+            else if (key == "delusion") mapped = Path.Combine(root, "DelusionFix");
+            else if (key == "gimzzy") mapped = Path.Combine(root, "Gimzzy");
+            else if (key == "oceandrive") mapped = Path.Combine(root, "OceanDrive");
+            else if (key == "vertex") mapped = Path.Combine(root, "Vertex");
+            return mapped;
+        }
+
+        private static int ProjectDirScore(string dirName, string[] tokens)
+        {
+            string n = NormalizeName(dirName);
+            if (n.Length == 0) return 0;
+            int score = 0;
+            for (int j = 0; j < tokens.Length; j++)
+            {
+                string token = tokens[j];
+                int s = 0;
+                if (n == token) s = 2000 + token.Length;
+                else if (NameStartsWith(n, token)) s = 1100 + token.Length;
+                else if (NameStartsWith(token, n)) s = 900 + n.Length;
+                if (s > score) score = s;
+            }
+            return score;
+        }
+
+        private static List<string> RepoCandidateDirs(string root)
+        {
+            List<string> list = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string[] direct = Directory.GetDirectories(root);
+            for (int i = 0; i < direct.Length; i++)
+            {
+                if (seen.Add(Path.GetFullPath(direct[i]))) list.Add(direct[i]);
+                // 只展开一层，覆盖“其他项目/项目名”这种仓库布局。
+                string[] nested = Directory.GetDirectories(direct[i]);
+                for (int j = 0; j < nested.Length; j++)
+                {
+                    if (seen.Add(Path.GetFullPath(nested[j]))) list.Add(nested[j]);
+                }
+            }
+            return list;
+        }
+
+        private static string[] ProjectTokens(string family, string installedName)
+        {
+            List<string> tokens = new List<string>();
+            AddProjectToken(tokens, family);
+            AddProjectToken(tokens, ProjectStem(installedName));
+
+            // 项目显示名和仓库目录名不一致时，额外加可读别名。
+            string f = NormalizeName(family);
+            if (f == "by-bogdy-6")
+            {
+                AddProjectToken(tokens, "victory-bogdy");
+                AddProjectToken(tokens, "bogdy");
+            }
+            return tokens.ToArray();
+        }
+
+        private static void AddProjectToken(List<string> tokens, string value)
+        {
+            string token = NormalizeName(value);
+            if (token.Length < 3) return;
+            for (int i = 0; i < tokens.Count; i++)
+                if (string.Equals(tokens[i], token, StringComparison.OrdinalIgnoreCase)) return;
+            tokens.Add(token);
+        }
+
+        private static string ProjectStem(string name)
+        {
+            string s = Path.GetFileNameWithoutExtension(name ?? "");
+            Match m = VersionRx.Match(s);
+            if (m.Success) s = s.Substring(0, m.Index);
+            return s.Trim('-', '_', ' ');
+        }
+
+        private static bool IsPackageForProject(string family, string installedName, string path, string packageName)
+        {
+            return IsPackageForProject(family, installedName, path, packageName, ReadPackageMeta(path));
+        }
+
+        private static bool IsPackageForProject(string family, string installedName, string path, string packageName, PackageMeta meta)
+        {
+            string n = NormalizeName(Path.GetFileNameWithoutExtension(packageName ?? ""));
+            if (n.Length == 0) return false;
+            if (n.Contains("-src") || n.Contains("-source")) return false;
+            string[] tokens = ProjectTokens(family, installedName);
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                if (NameStartsWith(n, tokens[i])) return true;
+            }
+
+            // 包名不含项目名时，再看 zip 内最外层目录名；单层包常见。
+            if (string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                string[] roots = ZipRootNames(path);
+                for (int i = 0; i < roots.Length; i++)
+                {
+                    string rn = NormalizeName(roots[i]);
+                    for (int j = 0; j < tokens.Length; j++)
+                    {
+                        if (NameStartsWith(rn, tokens[j]) || NameStartsWith(tokens[j], rn)) return true;
+                    }
+                }
+            }
+
+            // 包内的 BUILD/README 开头写了项目名，用它做最后一项项目匹配。
+            if (meta != null && meta.Project.Length > 0)
+            {
+                string mp = NormalizeName(meta.Project);
+                for (int i = 0; i < tokens.Length; i++)
+                {
+                    if (NameStartsWith(mp, tokens[i]) || NameStartsWith(tokens[i], mp)) return true;
+                }
+            }
+            return false;
+        }
+
+        private static PackageMeta ReadPackageMeta(string path)
+        {
+            PackageMeta meta = new PackageMeta();
+            meta.Project = "";
+            meta.Version = "";
+            meta.Kind = "";
+            if (!string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase)) return meta;
+
+            string[] names = new string[]
+            {
+                "BUILD.txt", "README.md", "README.txt", "README-INSTALL.txt",
+                "readme.md", "readme.txt", "recomplauncher.json", "版本.txt"
+            };
+            try
+            {
+                using (ZipArchive archive = ZipFile.OpenRead(path))
+                {
+                    for (int i = 0; i < names.Length; i++)
+                    {
+                        ZipArchiveEntry entry = FindZipEntry(archive, names[i]);
+                        if (entry == null) continue;
+                        string text = ReadZipEntryLimited(entry, 4096);
+                        ParsePackageText(text, meta);
+                        if (meta.Project.Length > 0 && meta.Version.Length > 0) break;
+                    }
+                }
+            }
+            catch { }
+            return meta;
+        }
+
+        private static ZipArchiveEntry FindZipEntry(ZipArchive archive, string fileName)
+        {
+            ZipArchiveEntry best = null;
+            int bestDepth = int.MaxValue;
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                string p = entry.FullName.Replace('\\', '/');
+                string n = Path.GetFileName(p);
+                if (!string.Equals(n, fileName, StringComparison.OrdinalIgnoreCase)) continue;
+                int depth = p.Split('/').Length;
+                if (depth < bestDepth) { best = entry; bestDepth = depth; }
+            }
+            return best;
+        }
+
+        private static string ReadZipEntryLimited(ZipArchiveEntry entry, int limit)
+        {
+            try
+            {
+                using (Stream stream = entry.Open())
+                using (StreamReader sr = new StreamReader(stream, Encoding.UTF8, true))
+                {
+                    char[] buffer = new char[Math.Max(1, limit)];
+                    int n = sr.Read(buffer, 0, buffer.Length);
+                    return new string(buffer, 0, n);
+                }
+            }
+            catch { return ""; }
+        }
+
+        private static void ParsePackageText(string text, PackageMeta meta)
+        {
+            if (text == null || text.Length == 0) return;
+            string[] lines = text.Replace("\r", "\n").Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim().TrimStart('\uFEFF');
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal) && line.Trim('#', ' ').Length == 0) continue;
+                line = line.TrimStart('#', ' ').Trim();
+                if (line.Length == 0) continue;
+                if (meta.Project.Length == 0)
+                {
+                    string project = CleanProjectName(line);
+                    if (project.Length > 0) meta.Project = project;
+                }
+                if (meta.Version.Length == 0)
+                {
+                    string version = FileVersion(line);
+                    if (version.Length > 0) meta.Version = version;
+                }
+                string lower = line.ToLowerInvariant();
+                if (meta.Kind.Length == 0 && (lower.Contains("(update") || lower.Contains(" update -") || lower.Contains("update package")))
+                    meta.Kind = "UPDATE";
+                else if (meta.Kind.Length == 0 && (lower.Contains("(full") || lower.Contains(" full -")))
+                    meta.Kind = "FULL";
+                if (meta.Project.Length > 0 && meta.Version.Length > 0 && meta.Kind.Length > 0) break;
+                // 只读开头几行，避免把整个 README 都解析进去。
+                if (i >= 8) break;
+            }
+        }
+
+        private static int PackageRank(string path, string kind, bool preferExe = false)
+        {
+            string n = Path.GetFileName(path).ToLowerInvariant();
+            if (n.Contains("setup") || n.Contains("installer") || n.Contains("install")) return 9;
+            bool update = n.Contains("-update") || n.Contains(" update") || string.Equals(kind, "UPDATE", StringComparison.OrdinalIgnoreCase);
+            bool full = n.Contains("-full") || n.Contains(" full") || string.Equals(kind, "FULL", StringComparison.OrdinalIgnoreCase);
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (preferExe)
+            {
+                // 单文件启动器优先拿单独的可执行文件；zip 只作为没有 exe 包时的后备。
+                if (ext == ".exe") return 0;
+                if (ext == ".zip")
+                {
+                    if (update) return 1;
+                    if (full) return 2;
+                    return 3;
+                }
+                return 5;
+            }
+            if (string.Equals(ext, ".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                if (update) return 0;
+                if (full) return 2;
+                return 1;
+            }
+            if (string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)) return 3;
+            return 5;
+        }
+
+        private static string[] ZipRootNames(string path)
+        {
+            List<string> names = new List<string>();
+            try
+            {
+                using (ZipArchive archive = ZipFile.OpenRead(path))
+                {
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        string p = entry.FullName.Replace('\\', '/');
+                        string[] parts = p.Split('/');
+                        if (parts.Length < 2) continue;
+                        if (IsInternalPackageDir(parts[0])) continue;
+                        bool exists = false;
+                        for (int i = 0; i < names.Count; i++)
+                            if (string.Equals(names[i], parts[0], StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+                        if (!exists) names.Add(parts[0]);
+                    }
+                }
+            }
+            catch { }
+            return names.ToArray();
+        }
+
+        private static string NormalizeName(string name)
+        {
+            string s = (name ?? "").Trim().ToLowerInvariant();
+            s = s.Replace('_', '-').Replace(' ', '-');
+            while (s.Contains("--")) s = s.Replace("--", "-");
+            return s.Trim('-');
+        }
+
+        private static bool NameStartsWith(string text, string prefix)
+        {
+            if (text == null || prefix == null || prefix.Length == 0 || text.Length < prefix.Length) return false;
+            if (!text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+            if (text.Length == prefix.Length) return true;
+            char c = text[prefix.Length];
+            return c == '-' || c == '.' || c == ' ';
+        }
+
+        private static bool IsKnownPackageKey(string key)
+        {
+            return key == "larp" || key == "larp-amd" || key == "larp-linux"
+                || key == "larpcity" || key == "larpcity-amd"
+                || key == "cnf" || key == "nerr" || key == "darner"
+                || key == "delusion" || key == "gimzzy"
+                || key == "oceandrive" || key == "vertex";
+        }
+
+        private static bool IsPackageForFamily(string family, string name)
+        {
+            string n = NormalizeName(Path.GetFileNameWithoutExtension(name ?? ""));
+            string f = NormalizeName(family);
+            if (n.Length == 0 || f.Length == 0) return false;
+            if (n.Contains("-src") || n.Contains("-source")) return false;
+            return NameStartsWith(n, f);
+        }
+
+        private static bool IsUsablePackage(string path, bool isDarner)
+        {
+            string name = Path.GetFileName(path).ToLowerInvariant();
+            if (name.Contains("setup") || name.Contains("installer") || name.Contains("install")) return false;
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (isDarner) return ext == ".exe";
+            if (ext == ".exe") return true;
+            if (ext != ".zip") return false;
+            return ZipHasUsableRoot(path);
+        }
+
+        private static bool ZipHasUsableRoot(string path)
+        {
+            try
+            {
+                using (ZipArchive archive = ZipFile.OpenRead(path))
+                {
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        string p = entry.FullName.Replace('\\', '/');
+                        if (p.Length == 0) continue;
+                        string[] parts = p.Split('/');
+                        if (parts.Length == 1 && IsPackageEntryName(parts[0])) return true;
+                        if (parts.Length == 2)
+                        {
+                            if (parts[0].Equals("bin", StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (IsPackageEntryName(parts[1])) return true;
+                            }
+                            else if (!IsInternalPackageDir(parts[0]) && IsPackageEntryName(parts[1]))
+                                return true;
+                        }
+                        if (parts.Length == 3 && parts[1].Equals("bin", StringComparison.OrdinalIgnoreCase)
+                            && !IsInternalPackageDir(parts[0]) && IsPackageEntryName(parts[2]))
+                            return true;
+                    }
+                }
+            }
+            catch { return false; }
+            return false;
+        }
+
+        private static bool IsPackageEntryName(string name)
+        {
+            string lower = (name ?? "").ToLowerInvariant();
+            if (lower == "launch.ps1" || lower.EndsWith(".exe")) return true;
+            if (lower.EndsWith(".ps1") && (lower.Contains("launch") || lower.Contains("start")
+                || lower.Contains("play") || lower.Contains("run"))) return true;
+            if (lower.EndsWith(".cmd") && (lower.StartsWith("series-") || lower == "play.cmd")) return true;
+            return false;
         }
 
         private static bool IsPackageFor(string key, string name)
         {
             if (key == "larp")
                 return name.StartsWith("LARP-v", StringComparison.OrdinalIgnoreCase)
-                    && name.EndsWith("-FULL.zip", StringComparison.OrdinalIgnoreCase)
+                    && (name.EndsWith("-FULL.zip", StringComparison.OrdinalIgnoreCase)
+                        || name.EndsWith("-UPDATE.zip", StringComparison.OrdinalIgnoreCase))
                     && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0
                     && name.IndexOf("-linux-", StringComparison.OrdinalIgnoreCase) < 0;
             if (key == "larp-amd")
                 return name.StartsWith("LARP-v", StringComparison.OrdinalIgnoreCase)
-                    && name.EndsWith("-FULL.zip", StringComparison.OrdinalIgnoreCase)
+                    && (name.EndsWith("-FULL.zip", StringComparison.OrdinalIgnoreCase)
+                        || name.EndsWith("-UPDATE.zip", StringComparison.OrdinalIgnoreCase))
                     && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0
                     && name.IndexOf("-linux-", StringComparison.OrdinalIgnoreCase) < 0;
             if (key == "larp-linux")
@@ -1273,6 +1875,16 @@ namespace GTA6Launcher
                     && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     && name.IndexOf("-linux", StringComparison.OrdinalIgnoreCase) >= 0
                     && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "larpcity")
+                return name.StartsWith("LarpCity-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0
+                    && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "larpcity-amd")
+                return name.StartsWith("LarpCity-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0
+                    && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
             if (key == "cnf")
                 return (name.StartsWith("CNF-Larp-v", StringComparison.OrdinalIgnoreCase)
                     || name.StartsWith("CNF-Larp v", StringComparison.OrdinalIgnoreCase))
@@ -1292,6 +1904,14 @@ namespace GTA6Launcher
                 return name.StartsWith("Gimzzy-Larp", StringComparison.OrdinalIgnoreCase)
                     && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "oceandrive")
+                return name.StartsWith("OceanDrive-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "vertex")
+                return name.StartsWith("Vertex-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
             return false;
         }
 
@@ -1301,8 +1921,23 @@ namespace GTA6Launcher
 
         private static string FileVersion(string name)
         {
-            Match m = FileVersionRx.Match(name);
-            return m.Success ? m.Value : "";
+            // 包名里可能同时有 stage 号和真正的版本号（如 stage17.2-v2.0.2）。
+            // 优先取带 v 的版本；没有 v 才取最后一个版本号，避免把 stage 号当版本。
+            MatchCollection matches = FileVersionRx.Matches(name ?? "");
+            Match last = null;
+            Match lastV = null;
+            for (int i = 0; i < matches.Count; i++)
+            {
+                Match m = matches[i];
+                last = m;
+                if (m.Index > 0)
+                {
+                    char prev = name[m.Index - 1];
+                    if (prev == 'v' || prev == 'V') lastV = m;
+                }
+            }
+            if (lastV != null) return lastV.Value;
+            return last != null ? last.Value : "";
         }
 
         private static string StripV(string v)
@@ -1673,9 +2308,34 @@ namespace GTA6Launcher
             List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
             if (key == "darner" || key == "revictory") return list;
             if (key == "foxhound") { list.Add(Key("F1", "设置菜单")); return list; }
-            list.Add(Key("F9", "监控窗"));
-            list.Add(Key("F10", "设置菜单"));
-            if (key == "larp" || key == "larp-amd" || key == "larp-linux") list.Add(Key("F7", "第一人称"));
+            if (key == "larpcity" || key == "larpcity-amd")
+            {
+                list.Add(Key("F9", "性能面板"));
+                list.Add(Key("F10", "设置菜单"));
+                list.Add(Key("F7", "第一人称"));
+                return list;
+            }
+            if (key == "oceandrive") { list.Add(Key("F1", "设置菜单")); return list; }
+            if (key == "vertex")
+            {
+                list.Add(Key("F1", "设置菜单"));
+                list.Add(Key("F2", "HUD"));
+                list.Add(Key("F9", "HUD"));
+                return list;
+            }
+            if (key == "larp" || key == "larp-amd" || key == "larp-linux")
+            {
+                list.Add(Key("F9", "监控窗"));
+                list.Add(Key("F10", "设置菜单"));
+                list.Add(Key("F7", "第一人称"));
+                return list;
+            }
+            if (key == "cnf" || key == "nerr" || key == "delusion" || key == "gimzzy")
+            {
+                list.Add(Key("F9", "监控窗"));
+                list.Add(Key("F10", "设置菜单"));
+                return list;
+            }
             return list;
         }
 
@@ -1690,11 +2350,12 @@ namespace GTA6Launcher
         private static List<string> Tools(string key)
         {
             List<string> t = new List<string>();
-            if (key == "larp" || key == "larp-amd" || key == "larp-linux") { t.Add("worldsmith"); t.Add("dlc"); t.Add("hdr"); return t; }
-            if (key == "cnf") { t.Add("worldsmith"); t.Add("swap"); t.Add("dlc"); return t; }
-            if (key == "nerr") { t.Add("worldsmith"); t.Add("swap"); t.Add("dlc"); t.Add("hdr"); return t; }
+            if (key == "larp" || key == "larp-amd" || key == "larp-linux") { t.Add("worldsmith"); t.Add("vcpd"); t.Add("dlc"); t.Add("hdr"); return t; }
+            if (key == "larpcity" || key == "larpcity-amd") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); return t; }
+            if (key == "cnf") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); return t; }
+            if (key == "nerr") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); t.Add("hdr"); return t; }
             if (key == "delusion") { t.Add("worldsmith"); t.Add("dlc"); t.Add("hdr"); return t; }
-            if (key == "darner") { t.Add("worldsmith"); t.Add("swap"); t.Add("dlc"); return t; }
+            if (key == "darner") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); return t; }
             if (key == "gimzzy") { t.Add("dlc"); t.Add("hdr"); return t; }
             return t;
         }
@@ -1717,8 +2378,6 @@ namespace GTA6Launcher
                 foreach (string groupDir in Directory.GetDirectories(toolsRoot))
                 {
                     string group = Path.GetFileName(groupDir);
-                    if (group.StartsWith("09")) continue;
-
                     if (IsToolGroup(group))
                     {
                         foreach (string toolDir in Directory.GetDirectories(groupDir))
@@ -1784,9 +2443,64 @@ namespace GTA6Launcher
 
         private void AddToolFile(string file, string group, List<Dictionary<string, object>> result, bool direct)
         {
-            string ext = Path.GetExtension(file).ToLowerInvariant();
-            if (ext != ".exe" && ext != ".cmd" && ext != ".bat" && ext != ".ps1" && ext != ".ct") return;
-            result.Add(ToolItem(Path.GetFileName(file), group, file, file, 1, "", "", direct));
+            // 散文件不再按扩展名筛，整个工具目录里扫到什么就列什么。
+            // path 保留文件本身给“工具与补丁”页使用；folder 给启动器底部的“管理”按钮打开所在文件夹。
+            string parent = Path.GetDirectoryName(file);
+            Dictionary<string, object> item = ToolItem(Path.GetFileName(file), group, file, Path.GetFileName(file), 1, "", "", direct);
+            item["folder"] = parent ?? "";
+            result.Add(item);
+        }
+
+        private static bool IsInjectableToolName(string name)
+        {
+            string n = (name ?? "").ToLowerInvariant();
+            if (n.Contains("vcpd") || n.Contains("警务") || n.Contains("mdt")) return true;
+            if (n.Contains("worldsmith")) return true;
+            if (n.Contains("dlc") || n.Contains("解锁")) return true;
+            if (n.Contains("l&d") || n.Contains("l＆d") || n.Contains("人物替换") ||
+                n.Contains("protagonist") || n.Contains("swap")) return true;
+            if (n.Contains("hdr")) return true;
+            return false;
+        }
+
+        private static bool IsExternalToolName(string name)
+        {
+            string n = (name ?? "").ToLowerInvariant();
+            if (n.Contains("cheat") || n.Contains("ce表") || n.Contains("ce 表")) return true;
+            if (n.Contains("table") || n.Contains("外部") || n.Contains("external")) return true;
+            if (n.Contains("说明") || n.Contains("readme") || n.Contains("校验")) return true;
+            return false;
+        }
+
+        private static bool IsManualInjectableToolName(string name)
+        {
+            string n = (name ?? "").ToLowerInvariant();
+            if (n.Contains("trainer") || n.Contains("注入") || n.Contains("inject") || n.Contains("injector")) return true;
+            if (n.Contains("vicex") || n.Contains("cptn") || n.Contains("travers") || n.Contains("gta6master")) return true;
+            if (n.Contains("修改器") || n.Contains("mod")) return true;
+            return false;
+        }
+
+        private static bool IsInjectableTool(string name, string path, string entry)
+        {
+            if (IsExternalToolName(name)) return false;
+            if (IsInjectableToolName(name) || IsManualInjectableToolName(name)) return true;
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    foreach (string file in Directory.GetFiles(path, "*", System.IO.SearchOption.AllDirectories))
+                    {
+                        string ext = Path.GetExtension(file).ToLowerInvariant();
+                        if (ext == ".asi" || ext == ".lua" || ext == ".pak" || ext == ".ct") return ext != ".ct";
+                    }
+                    return !string.IsNullOrEmpty(entry);
+                }
+                string fileExt = Path.GetExtension(path).ToLowerInvariant();
+                if (fileExt == ".ct") return false;
+                return fileExt == ".asi" || fileExt == ".lua" || fileExt == ".pak" || fileExt == ".exe" || fileExt == ".dll";
+            }
+            catch { return false; }
         }
 
         private static Dictionary<string, object> ToolItem(string name, string group, string path, string entry, int fileCount, string keys, string summary, bool direct)
@@ -1795,12 +2509,16 @@ namespace GTA6Launcher
             d["name"] = name;
             d["group"] = group;
             d["path"] = path;
+            d["folder"] = Directory.Exists(path) ? path : (Path.GetDirectoryName(path) ?? "");
             d["entry"] = entry ?? "";
             d["fileCount"] = fileCount;
             d["keys"] = keys ?? "";
             d["summary"] = summary ?? "";
             d["direct"] = direct;
-            d["installable"] = direct || (group ?? "").StartsWith("01");
+            // 按工具本身分，不按 01/02/03 文件夹分：能直接注入的才算可安装，外部挂载/手动打开的不算。
+            d["installable"] = IsInjectableToolName(name);
+            // 是否属于“注入游戏”的工具；外部表/说明等单独打开的不算注入类。
+            d["injectable"] = IsInjectableTool(name, path, entry);
             return d;
         }
 
@@ -1819,16 +2537,25 @@ namespace GTA6Launcher
                 }
                 if (text.Length == 0) return;
 
-                MatchCollection km = Regex.Matches(text, @"\bF(?:[1-9]|1[0-2])\b", RegexOptions.IgnoreCase);
                 List<string> found = new List<string>();
-                for (int i = 0; i < km.Count; i++)
+                string[] lines = text.Replace("\r", "").Split('\n');
+                for (int i = 0; i < lines.Length; i++)
                 {
-                    string k = km[i].Value.ToUpperInvariant();
-                    if (!found.Contains(k)) found.Add(k);
+                    string line = lines[i].Trim();
+                    if (line.Length == 0) continue;
+                    if (line.IndexOf("热键", StringComparison.OrdinalIgnoreCase) < 0
+                        && line.IndexOf("快捷键", StringComparison.OrdinalIgnoreCase) < 0
+                        && line.IndexOf("按键", StringComparison.OrdinalIgnoreCase) < 0
+                        && line.IndexOf("键位", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    MatchCollection km = Regex.Matches(line, @"\bF(?:[1-9]|1[0-2])\b", RegexOptions.IgnoreCase);
+                    for (int j = 0; j < km.Count; j++)
+                    {
+                        string k = km[j].Value.ToUpperInvariant();
+                        if (!found.Contains(k)) found.Add(k);
+                    }
                 }
                 keys = string.Join(" / ", found.ToArray());
 
-                string[] lines = text.Replace("\r", "").Split('\n');
                 foreach (string raw in lines)
                 {
                     string line = raw.Trim();
@@ -1917,15 +2644,18 @@ namespace GTA6Launcher
 
         private static string Desc(string key)
         {
-            if (key == "larp") return "上游原版 · F9/F10 · X/S";
-            if (key == "larp-amd") return "上游 AMD 版 · F9/F10 · X/S";
-            if (key == "larp-linux") return "上游 Linux 版 · F9/F10 · X/S";
+            if (key == "larp") return "上游原版 · F9/F10/F7 · X/S";
+            if (key == "larp-amd") return "上游 AMD 版 · F9/F10/F7 · X/S";
+            if (key == "larp-linux") return "上游 Linux 版 · F9/F10/F7 · X/S";
+            if (key == "larpcity" || key == "larpcity-amd") return "LarpCity 整合 · F9/F10/F7 · X/S";
             if (key == "cnf") return "CNF 整合 · F9/F10 · X/S";
             if (key == "nerr") return "Nerr 启动器 · F9/F10 · GUI/X/S";
             if (key == "delusion") return "画质修正 · F9/F10 · X/S";
             if (key == "darner") return "测试版 · 控制台程序";
             if (key == "gimzzy") return "Gimzzy 包 · F9/F10 · 菜单";
             if (key == "foxhound") return "Foxhound 启动器 · F1 设置";
+            if (key == "oceandrive") return "OceanDrive · F1 设置";
+            if (key == "vertex") return "Vertex · F1 菜单 / F2/F9 HUD";
             if (key == "revictory") return "单文件兼容层 · 直接启动";
             return "兼容层 · 扫描目录";
         }
@@ -1933,12 +2663,15 @@ namespace GTA6Launcher
         private static string Tag(string key)
         {
             if (key == "larp" || key == "larp-amd" || key == "larp-linux") return "上游原版";
+            if (key == "larpcity" || key == "larpcity-amd") return "LarpCity 整合";
             if (key == "cnf") return "CNF 整合";
             if (key == "nerr") return "GUI 启动器";
             if (key == "delusion") return "画质修正";
             if (key == "darner") return "测试版";
             if (key == "gimzzy") return "自带菜单";
             if (key == "foxhound") return "Foxhound";
+            if (key == "oceandrive") return "OceanDrive";
+            if (key == "vertex") return "Vertex";
             if (key == "revictory") return "单文件";
             return "兼容层";
         }
@@ -1946,31 +2679,61 @@ namespace GTA6Launcher
         private static string Accent(string key)
         {
             if (key == "larp" || key == "larp-amd" || key == "larp-linux") return "#41e6ff";
+            if (key == "larpcity" || key == "larpcity-amd") return "#41e6ff";
             if (key == "cnf") return "#ff4d9d";
             if (key == "nerr") return "#5ce1a2";
             if (key == "delusion") return "#b388ff";
             if (key == "darner") return "#ffc857";
             if (key == "gimzzy") return "#ff9f43";
             if (key == "foxhound") return "#ff8a4c";
+            if (key == "oceandrive") return "#5ce1a2";
+            if (key == "vertex") return "#ff8a4c";
             if (key == "revictory") return "#7dd3fc";
             return "#9a9aab";
+        }
+
+        private static string ProjectAccent(string family)
+        {
+            if (family.StartsWith("Mandy", StringComparison.OrdinalIgnoreCase)) return "#5ce1a2";
+            if (family.StartsWith("sixmoon", StringComparison.OrdinalIgnoreCase)) return "#b388ff";
+            if (family.StartsWith("VILauncher", StringComparison.OrdinalIgnoreCase)) return "#ffc857";
+            if (family.StartsWith("BY BOGDY", StringComparison.OrdinalIgnoreCase)) return "#ff4d9d";
+            if (family.StartsWith("VIctory-Hydra", StringComparison.OrdinalIgnoreCase)) return "#41e6ff";
+            string[] palette = new string[]
+            {
+                "#5ce1a2", "#ff4d9d", "#b388ff", "#ffc857",
+                "#41e6ff", "#ff8a4c", "#7dd3fc", "#ff84b0"
+            };
+            uint h = 0;
+            string s = family ?? "";
+            for (int i = 0; i < s.Length; i++) h = h * 31u + (uint)s[i];
+            return palette[(int)(h % (uint)palette.Length)];
         }
 
         private static string Badge(string family)
         {
             if (family.StartsWith("CNF-Larp-Nerr")) return "N";
             if (family.StartsWith("CNF-Larp")) return "CNF";
+            if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "LC";
             if (family.StartsWith("LARP")) return "L";
             if (family.StartsWith("DelusionFix")) return "DF";
             if (family.StartsWith("Darner")) return "D";
             if (family.StartsWith("Gimzzy")) return "G";
             if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return "FH";
+            if (family.StartsWith("OceanDrive", StringComparison.OrdinalIgnoreCase)) return "OD";
+            if (family.StartsWith("Vertex", StringComparison.OrdinalIgnoreCase)) return "VX";
             if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return "RV";
+            if (family.StartsWith("Mandy", StringComparison.OrdinalIgnoreCase)) return "M";
+            if (family.StartsWith("sixmoon", StringComparison.OrdinalIgnoreCase)) return "SM";
+            if (family.StartsWith("VILauncher", StringComparison.OrdinalIgnoreCase)) return "VL";
+            if (family.StartsWith("BY BOGDY", StringComparison.OrdinalIgnoreCase)) return "BG";
+            if (family.StartsWith("VIctory-Hydra", StringComparison.OrdinalIgnoreCase)) return "VH";
             return family.Length > 2 ? family.Substring(0, 2) : family;
         }
 
         private static int FamilyOrder(string family)
         {
+            if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return 35;
             if (family.StartsWith("LARP")) return 10;
             if (family.StartsWith("CNF-Larp-Nerr")) return 20;
             if (family.StartsWith("CNF-Larp")) return 30;
@@ -1978,20 +2741,25 @@ namespace GTA6Launcher
             if (family.StartsWith("Darner")) return 50;
             if (family.StartsWith("Gimzzy")) return 60;
             if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return 70;
-            if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return 80;
-            return 90;
+            if (family.StartsWith("OceanDrive", StringComparison.OrdinalIgnoreCase)) return 75;
+            if (family.StartsWith("Vertex", StringComparison.OrdinalIgnoreCase)) return 80;
+            if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return 90;
+            return 95;
         }
 
         private static string FamilyKey(string family)
         {
             if (family.StartsWith("CNF-Larp-Nerr")) return "nerr";
             if (family.StartsWith("CNF-Larp")) return "cnf";
+            if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "larpcity";
             if (family.StartsWith("LARP-AMD")) return "larp-amd";
             if (family.StartsWith("LARP")) return "larp";
             if (family.StartsWith("DelusionFix")) return "delusion";
             if (family.StartsWith("Darner")) return "darner";
             if (family.StartsWith("Gimzzy")) return "gimzzy";
             if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return "foxhound";
+            if (family.StartsWith("OceanDrive", StringComparison.OrdinalIgnoreCase)) return "oceandrive";
+            if (family.StartsWith("Vertex", StringComparison.OrdinalIgnoreCase)) return "vertex";
             if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return "revictory";
             return family.ToLowerInvariant();
         }
@@ -2002,6 +2770,139 @@ namespace GTA6Launcher
                 || name.IndexOf("_amd", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        private static bool IsAmdEntryFile(string file)
+        {
+            string name = Path.GetFileName(file);
+            if (IsAmd(name)) return true;
+            string ext = Path.GetExtension(name).ToLowerInvariant();
+            if (ext == ".exe")
+            {
+                try
+                {
+                    FileVersionInfo vi = FileVersionInfo.GetVersionInfo(file);
+                    string text = (vi.ProductName ?? "") + " " + (vi.FileDescription ?? "") + " "
+                        + (vi.OriginalFilename ?? "") + " " + (vi.Comments ?? "") + " " + (vi.CompanyName ?? "");
+                    if (HasAmdMarker(text)) return true;
+                }
+                catch { }
+                return false;
+            }
+            if (ext == ".ps1" || ext == ".cmd" || ext == ".bat")
+            {
+                try
+                {
+                    using (StreamReader sr = new StreamReader(file, Encoding.UTF8, true))
+                    {
+                        char[] buffer = new char[4096];
+                        int n = sr.Read(buffer, 0, buffer.Length);
+                        string text = new string(buffer, 0, n);
+                        return HasAmdMarker(text);
+                    }
+                }
+                catch { }
+            }
+            return false;
+        }
+
+        private static bool HasAmdMarker(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            return Regex.IsMatch(text, @"(?i)(fidelityfx|amd[_ -]?fidelityfx|\bfsr\b|fsr[0-9]|radeon|\bamd\b)");
+        }
+
+        private static bool HasAmdDocMarker(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            return Regex.IsMatch(text, @"(?i)(\bamd\s+(?:port|build|version|edition|only|test|branch|variant)\b|\bwindows\s+amd\b|\bfor\s+amd\s+(?:radeon|cards?|gpus?|systems?)\b|\brequires?\s+amd\s+(?:gpu|card|radeon|hardware)\b|\bprofile\b[^a-z0-9]{0,8}amd\b)");
+        }
+
+        private static string ReadDocPrefix(string path, int maxChars)
+        {
+            try
+            {
+                using (StreamReader sr = new StreamReader(path, Encoding.UTF8, true))
+                {
+                    char[] buffer = new char[maxChars];
+                    int n = sr.Read(buffer, 0, buffer.Length);
+                    return new string(buffer, 0, n);
+                }
+            }
+            catch { return ""; }
+        }
+
+        private static bool LooksLikeDocName(string name)
+        {
+            string n = Path.GetFileName(name ?? "");
+            if (n.Length == 0) return false;
+            if (n.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return true;
+            return Regex.IsMatch(n, @"(?i)^(readme|build|build-info|version|release|notes|changelog|说明|安装)");
+        }
+
+        private static bool DocsLookAmd(string dir, string bodyRoot)
+        {
+            string[] roots = new string[] { dir, bodyRoot };
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < roots.Length; i++)
+            {
+                string root = (roots[i] ?? "").Trim();
+                if (root.Length == 0 || !Directory.Exists(root)) continue;
+                if (!seen.Add(Path.GetFullPath(root))) continue;
+                string[] files;
+                try { files = Directory.GetFiles(root); }
+                catch { continue; }
+                for (int j = 0; j < files.Length; j++)
+                {
+                    if (!LooksLikeDocName(files[j])) continue;
+                    try { if (new FileInfo(files[j]).Length > 200000) continue; }
+                    catch { continue; }
+                    if (HasAmdDocMarker(ReadDocPrefix(files[j], 4096))) return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool PackageLooksAmd(string file)
+        {
+            string name = Path.GetFileName(file);
+            if (IsAmd(name)) return true;
+            string ext = Path.GetExtension(name).ToLowerInvariant();
+            if (ext == ".exe")
+            {
+                if (IsAmdEntryFile(file)) return true;
+                string dir = Path.GetDirectoryName(file);
+                return dir != null && DocsLookAmd(dir, dir);
+            }
+            if (ext == ".zip")
+            {
+                try
+                {
+                    using (FileStream fs = File.OpenRead(file))
+                    using (ZipArchive zip = new ZipArchive(fs, ZipArchiveMode.Read))
+                    {
+                        foreach (ZipArchiveEntry entry in zip.Entries)
+                        {
+                            string entryName = Path.GetFileName(entry.FullName);
+                            if (entryName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && IsAmd(entryName))
+                                return true;
+                            if (!LooksLikeDocName(entryName) || entry.Length > 200000) continue;
+                            try
+                            {
+                                using (StreamReader sr = new StreamReader(entry.Open(), Encoding.UTF8, true))
+                                {
+                                    char[] buffer = new char[4096];
+                                    int n = sr.Read(buffer, 0, buffer.Length);
+                                    if (HasAmdDocMarker(new string(buffer, 0, n))) return true;
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+            }
+            return false;
+        }
+
         private static bool IsLinux(string name)
         {
             return name.IndexOf("-linux", StringComparison.OrdinalIgnoreCase) >= 0
@@ -2010,6 +2911,15 @@ namespace GTA6Launcher
 
         private static string FamilyFrom(string name)
         {
+            if (name.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "LarpCity";
+            if (name.StartsWith("OceanDrive", StringComparison.OrdinalIgnoreCase)) return "OceanDrive";
+            if (name.StartsWith("Vertex", StringComparison.OrdinalIgnoreCase)) return "Vertex";
+            if (name.StartsWith("Mandy", StringComparison.OrdinalIgnoreCase)) return "Mandy";
+            if (name.StartsWith("sixmoon", StringComparison.OrdinalIgnoreCase)) return "sixmoon";
+            if (name.StartsWith("vilauncher", StringComparison.OrdinalIgnoreCase)) return "VILauncher";
+            if (name.StartsWith("victory-bogdy", StringComparison.OrdinalIgnoreCase)) return "BY BOGDY 6";
+            if (name.StartsWith("bogdy", StringComparison.OrdinalIgnoreCase)) return "BY BOGDY 6";
+            if (name.StartsWith("VIctory-Hydra", StringComparison.OrdinalIgnoreCase)) return "VIctory-Hydra";
             if (name.StartsWith("LARP", StringComparison.OrdinalIgnoreCase)) return "LARP";
             Match m = VersionRx.Match(name);
             string s = m.Success ? name.Substring(0, m.Index).TrimEnd('-', '_', ' ') : name;
@@ -2018,42 +2928,503 @@ namespace GTA6Launcher
 
         private static string FamilyKeyOf(string name)
         {
-            if (IsAmd(name)) return "larp-amd";
-            if (IsLinux(name)) return "larp-linux";
-            return FamilyKey(FamilyFrom(name));
+            return KeyFor(FamilyFrom(name), name);
         }
 
-        private static bool HasLayerEntry(string dir)
+        private static string KeyFor(string family, string name)
         {
-            if (File.Exists(Path.Combine(dir, @"bin\launch.ps1"))) return true;
-            if (File.Exists(Path.Combine(dir, @"bin\menu.ps1"))) return true;
-            if (File.Exists(Path.Combine(dir, "larp-nerr.exe"))) return true;
-            if (File.Exists(Path.Combine(dir, "darner.exe"))) return true;
-            if (File.Exists(Path.Combine(dir, "play.cmd"))) return true;
-            if (File.Exists(Path.Combine(dir, "series-x.cmd"))) return true;
-            if (File.Exists(Path.Combine(dir, "series-s.cmd"))) return true;
-            return FindLayerExe(dir).Length > 0;
+            string key = FamilyKey(family);
+            if (key == "larp")
+            {
+                if (IsAmd(name)) return "larp-amd";
+                if (IsLinux(name)) return "larp-linux";
+            }
+            if (key == "larpcity" && IsAmd(name)) return "larpcity-amd";
+            return key;
         }
 
-        private static string LayerBodyRoot(string dir)
+        private static bool IsKnownFamilyKey(string key)
         {
-            if (HasLayerEntry(dir)) return dir;
+            switch (key)
+            {
+                case "larp":
+                case "larp-amd":
+                case "larp-linux":
+                case "larpcity":
+                case "larpcity-amd":
+                case "cnf":
+                case "nerr":
+                case "delusion":
+                case "darner":
+                case "gimzzy":
+                case "foxhound":
+                case "oceandrive":
+                case "vertex":
+                case "revictory":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// 项目名优先从包内元数据读取：recomplauncher.json、README 标题、exe 产品名。
+        /// 这样新项目不用在启动器里提前登记名字。
+        /// </summary>
+        private static string ProjectNameFrom(string dir, string fallback)
+        {
+            string project = ProjectNameFromJson(dir);
+            if (project.Length > 0) return project;
+            project = ProjectNameFromReadme(dir);
+            if (project.Length > 0) return project;
+            project = ProjectNameFromExe(dir);
+            if (project.Length > 0) return project;
+            return CleanProjectName(fallback);
+        }
+
+        private static string ProjectNameFromJson(string dir)
+        {
+            string path = Path.Combine(dir, "recomplauncher.json");
+            if (!File.Exists(path)) return "";
+            string text = ReadTextLimited(path, 4096);
+            Match m = Regex.Match(text, "\"name\"\\s*:\\s*\"([^\"]+)\"", RegexOptions.IgnoreCase);
+            return m.Success ? CleanProjectName(m.Groups[1].Value) : "";
+        }
+
+        private static string ProjectNameFromReadme(string dir)
+        {
+            string[] names = new string[]
+            {
+                "README.md", "README.txt", "README-INSTALL.txt", "README",
+                "readme.md", "readme.txt", "LEIA-ME.txt"
+            };
+            for (int i = 0; i < names.Length; i++)
+            {
+                string path = Path.Combine(dir, names[i]);
+                if (!File.Exists(path)) continue;
+                string text = ReadTextLimited(path, 4096);
+                string[] lines = text.Replace("\r", "\n").Split('\n');
+                for (int j = 0; j < lines.Length; j++)
+                {
+                    string line = lines[j].Trim().TrimStart('\uFEFF');
+                    if (line.Length == 0) continue;
+                    if (Regex.IsMatch(line, @"^[=\-_*#~]{3,}$")) continue;
+                    if (line.StartsWith("```")) continue;
+                    string cleaned = CleanProjectName(line.TrimStart('#').Trim());
+                    if (cleaned.Length >= 2) return cleaned;
+                }
+            }
+            return "";
+        }
+
+        private static string ProjectNameFromExe(string dir)
+        {
+            string[] files;
+            try { files = Directory.GetFiles(dir, "*.exe", System.IO.SearchOption.TopDirectoryOnly); }
+            catch { return ""; }
+            Array.Sort(files, delegate(string a, string b)
+            {
+                int sa = LayerEntryScore(dir, a);
+                int sb = LayerEntryScore(dir, b);
+                if (sa != sb) return sb.CompareTo(sa);
+                return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+            });
+            for (int i = 0; i < files.Length; i++)
+            {
+                try
+                {
+                    FileVersionInfo vi = FileVersionInfo.GetVersionInfo(files[i]);
+                    string product = CleanProjectName(vi.ProductName);
+                    if (product.Length >= 2) return product;
+                    product = CleanProjectName(vi.FileDescription);
+                    if (product.Length >= 2) return product;
+                }
+                catch { }
+            }
+            return "";
+        }
+
+        private static string ReadTextLimited(string path, int limit)
+        {
             try
             {
+                using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (StreamReader sr = new StreamReader(fs, Encoding.UTF8, true))
+                {
+                    char[] buffer = new char[Math.Max(1, limit)];
+                    int n = sr.Read(buffer, 0, buffer.Length);
+                    return new string(buffer, 0, n);
+                }
+            }
+            catch { return ""; }
+        }
+
+        private static string CleanProjectName(string raw)
+        {
+            if (raw == null) return "";
+            string s = raw.Trim().TrimStart('\uFEFF').Trim();
+            s = Regex.Replace(s, @"\s+", " ");
+            s = s.Trim('=', '-', '_', '*', '#', ' ', ':');
+            string[] cuts = new string[]
+            {
+                " PC EDITION", " Edition", " 简体", " 使用说明", " (", " （",
+                " — ", " – ", " - ", " ["
+            };
+            for (int i = 0; i < cuts.Length; i++)
+            {
+                int at = s.IndexOf(cuts[i], StringComparison.OrdinalIgnoreCase);
+                if (at > 0) s = s.Substring(0, at).Trim();
+            }
+            Match version = VersionRx.Match(s);
+            if (version.Success && version.Index > 0)
+                s = s.Substring(0, version.Index).TrimEnd('-', '_', ' ', ':');
+            s = s.Trim('=', '-', '_', '*', '#', ' ', ':');
+            if (s.Length > 48) s = s.Substring(0, 48).Trim();
+            if (s.Length == 0) return "";
+            string lower = s.ToLowerInvariant();
+            if (lower == "兼容层" || lower == "gta6" || lower == "launcher" ||
+                lower == "readme" || lower == "unknown")
+                return "";
+            return s;
+        }
+
+        private sealed class LayerScanInfo
+        {
+            public string Root;
+            public List<Dictionary<string, object>> Entries = new List<Dictionary<string, object>>();
+            public List<Dictionary<string, object>> Hotkeys = new List<Dictionary<string, object>>();
+        }
+
+        private static readonly string[] LayerSkipDirs = new string[]
+        {
+            "cache", "data", "logs", "log", "shader-replace", "shaderreplace",
+            "D3D12", "streamline", "source", "src", "docs", "doc", "mods", "mod",
+            "redist", "third_party", "thirdparty", "licenses", "license",
+            "__pycache__", "node_modules", ".git", "backup", "备份"
+        };
+
+        private static readonly string[] LayerSkipFileParts = new string[]
+        {
+            "configure", "update-from", "uninstall", "remove", "setup", "install",
+            "nv-profile", "zip-logs", "crash", "report", "bootstrap", "vc_redist",
+            "dxsetup", "readme", "license", "changelog", "optional", "defender",
+            "exclusion", "runasadmin", "run-as-admin"
+        };
+
+        /// <summary>
+        /// 通用兼容层扫描：不认项目名，只看目录结构。
+        /// 先收整棵目录里的候选启动文件（脚本和 exe），按“位置浅、名字像入口”排序；
+        /// 再扫文档/配置里的 F 键说明，作为这个层自带菜单和热键。
+        /// </summary>
+        private static LayerScanInfo ScanLayerGeneric(string topDir)
+        {
+            if (!Directory.Exists(topDir)) return null;
+            List<string> files = new List<string>();
+            CollectLayerEntryFiles(topDir, 0, files);
+            if (files.Count == 0) return null;
+
+            string topBest = "";
+            int topScore = -1;
+            for (int i = 0; i < files.Count; i++)
+            {
+                if (!IsDirectChild(topDir, files[i])) continue;
+                int s = LayerEntryScore(topDir, files[i]);
+                if (s > topScore) { topScore = s; topBest = files[i]; }
+            }
+
+            List<string> ranked = new List<string>(files);
+            ranked.Sort(delegate(string a, string b)
+            {
+                int sa = LayerEntryScore(topDir, a);
+                int sb = LayerEntryScore(topDir, b);
+                if (sa != sb) return sb.CompareTo(sa);
+                int da = PathDepth(topDir, a);
+                int db = PathDepth(topDir, b);
+                if (da != db) return da.CompareTo(db);
+                return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+            });
+
+            string root = topBest.Length > 0 ? topDir : Path.GetDirectoryName(ranked[0]);
+            LayerScanInfo info = new LayerScanInfo();
+            info.Root = root;
+            for (int i = 0; i < ranked.Count; i++)
+            {
+                string file = ranked[i];
+                if (!IsUnder(root, file)) continue;
+                string rel = RelativeTo(root, file);
+                Dictionary<string, object> entry = new Dictionary<string, object>();
+                entry["id"] = rel;
+                entry["label"] = LayerEntryLabel(file);
+                entry["file"] = rel;
+                entry["amd"] = IsAmdEntryFile(file);
+                info.Entries.Add(entry);
+            }
+            if (info.Entries.Count == 0) return null;
+            info.Hotkeys = ScanLayerHotkeys(topDir);
+            return info;
+        }
+
+        private static void CollectLayerEntryFiles(string dir, int depth, List<string> files)
+        {
+            if (depth > 4) return;
+            try
+            {
+                string[] fs = Directory.GetFiles(dir);
+                for (int i = 0; i < fs.Length; i++)
+                {
+                    if (IsLayerEntryCandidate(fs[i])) files.Add(fs[i]);
+                }
                 string[] subs = Directory.GetDirectories(dir);
                 Array.Sort(subs, StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < subs.Length; i++)
                 {
-                    if (string.Equals(Path.GetFileName(subs[i]), "Larp", StringComparison.OrdinalIgnoreCase))
-                        return subs[i];
-                }
-                for (int i = 0; i < subs.Length; i++)
-                {
-                    if (HasLayerEntry(subs[i])) return subs[i];
+                    string subName = Path.GetFileName(subs[i]);
+                    if (subName.StartsWith(".")) continue;
+                    if (IsLayerSkipDir(subName)) continue;
+                    CollectLayerEntryFiles(subs[i], depth + 1, files);
                 }
             }
             catch { }
-            return dir;
+        }
+
+        private static bool IsLayerSkipDir(string name)
+        {
+            for (int i = 0; i < LayerSkipDirs.Length; i++)
+                if (string.Equals(name, LayerSkipDirs[i], StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        private static bool IsLayerEntryCandidate(string file)
+        {
+            string name = Path.GetFileName(file);
+            string lower = name.ToLowerInvariant();
+            string ext = Path.GetExtension(lower);
+            if (ext != ".exe" && ext != ".cmd" && ext != ".bat" && ext != ".ps1") return false;
+            if (lower.StartsWith(".")) return false;
+            for (int i = 0; i < LayerSkipFileParts.Length; i++)
+                if (lower.Contains(LayerSkipFileParts[i])) return false;
+            return true;
+        }
+
+        private static int LayerEntryScore(string topDir, string file)
+        {
+            string name = Path.GetFileName(file).ToLowerInvariant();
+            string ext = Path.GetExtension(name);
+            string path = file.ToLowerInvariant();
+            int depth = PathDepth(topDir, file);
+            int score = depth == 0 ? 40 : (depth == 1 ? 20 : (depth == 2 ? 10 : 0));
+
+            string folder = Path.GetFileName(topDir).ToLowerInvariant();
+            string[] tokens = folder.Split(new char[] { '-', '_', ' ', '.' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                if (tokens[i].Length < 3) continue;
+                if (!name.Contains(tokens[i])) continue;
+                score += 45;
+                break;
+            }
+
+            if (name == "series-x.cmd" || name == "series-s.cmd") score += 30;
+            if (name == "series-x.cmd") score += 8;
+            if (name.Contains("play") || name.Contains("launch") || name.Contains("start") ||
+                name.Contains("run") || name.Contains("menu") || name.Contains("game") ||
+                name.Contains("client")) score += 25;
+            if (name.Contains("victory")) score -= 8;
+            if (ext == ".cmd" || ext == ".bat" || ext == ".ps1") score += 20;
+            else if (ext == ".exe") score += 12;
+            if (name == "larp-nerr.exe" || name == "darner.exe") score += 20;
+            if (path.Contains(@"\bin\larp.exe")) score += 5;
+            return score;
+        }
+
+        private static int PathDepth(string root, string file)
+        {
+            try
+            {
+                string rel = RelativeTo(root, file);
+                int n = 0;
+                for (int i = 0; i < rel.Length; i++)
+                    if (rel[i] == Path.DirectorySeparatorChar || rel[i] == Path.AltDirectorySeparatorChar) n++;
+                return n;
+            }
+            catch { return 4; }
+        }
+
+        private static bool IsDirectChild(string root, string file)
+        {
+            return PathDepth(root, file) == 0;
+        }
+
+        private static bool IsUnder(string root, string file)
+        {
+            try
+            {
+                string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                string fullFile = Path.GetFullPath(file);
+                return fullFile.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
+        private static string RelativeTo(string root, string file)
+        {
+            try
+            {
+                string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+                string fullFile = Path.GetFullPath(file);
+                if (fullFile.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    return fullFile.Substring(fullRoot.Length + 1);
+            }
+            catch { }
+            return Path.GetFileName(file);
+        }
+
+        private static string LayerEntryLabel(string file)
+        {
+            string name = Path.GetFileName(file);
+            string lower = name.ToLowerInvariant();
+            if (lower == "series-x.cmd") return "Series X";
+            if (lower == "series-s.cmd") return "Series S";
+            if (lower == "play.cmd") return "菜单";
+            if (lower == "launch.ps1") return "启动脚本";
+            if (lower == "menu.ps1") return "菜单脚本";
+            if (lower == "larp-nerr.exe") return "larp-nerr GUI";
+            return name;
+        }
+
+        /// <summary>
+        /// 从层目录里的 README、版本说明、配置和启动脚本里找 F 键说明。
+        /// 只收带“菜单/设置/面板/监控/HUD/第一人称/按键”上下文的行，避免把无关的 F1 当热键。
+        /// </summary>
+        private static List<Dictionary<string, object>> ScanLayerHotkeys(string topDir)
+        {
+            List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
+            List<string> files = new List<string>();
+            CollectLayerTextFiles(topDir, 0, files);
+            Regex rx = new Regex(@"\bF(?:[1-9]|1[0-2])\b", RegexOptions.IgnoreCase);
+            for (int i = 0; i < files.Count; i++)
+            {
+                try
+                {
+                    FileInfo fi = new FileInfo(files[i]);
+                    if (fi.Length > 1024 * 1024) continue;
+                    string text = File.ReadAllText(files[i], Encoding.UTF8);
+                    string[] lines = text.Replace("\r", "").Split('\n');
+                    for (int j = 0; j < lines.Length; j++)
+                    {
+                        string line = lines[j].Trim();
+                        if (line.Length == 0 || line.Length > 220) continue;
+                        string lower = line.ToLowerInvariant();
+                        if (!HasHotkeyContext(lower)) continue;
+                        MatchCollection ms = rx.Matches(line);
+                        for (int k = 0; k < ms.Count; k++)
+                        {
+                            string key = ms[k].Value.ToUpperInvariant();
+                            string label = HotkeyLabel(key, lower);
+                            AddHotkey(list, key, label);
+                        }
+                    }
+                }
+                catch { }
+            }
+            return list;
+        }
+
+        private static void CollectLayerTextFiles(string dir, int depth, List<string> files)
+        {
+            if (depth > 4) return;
+            try
+            {
+                string[] fs = Directory.GetFiles(dir);
+                for (int i = 0; i < fs.Length; i++)
+                {
+                    string name = Path.GetFileName(fs[i]).ToLowerInvariant();
+                    string ext = Path.GetExtension(name);
+                    if (name == "readme" || name.StartsWith("readme.") ||
+                        ext == ".txt" || ext == ".md" || ext == ".ini" ||
+                        ext == ".cfg" || ext == ".json" || ext == ".ps1" ||
+                        ext == ".cmd" || ext == ".bat")
+                        files.Add(fs[i]);
+                }
+                string[] subs = Directory.GetDirectories(dir);
+                Array.Sort(subs, StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < subs.Length; i++)
+                {
+                    string subName = Path.GetFileName(subs[i]);
+                    if (subName.StartsWith(".")) continue;
+                    if (IsLayerSkipDir(subName)) continue;
+                    CollectLayerTextFiles(subs[i], depth + 1, files);
+                }
+            }
+            catch { }
+        }
+
+        private static bool HasHotkeyContext(string lower)
+        {
+            string[] words = new string[]
+            {
+                "热键", "快捷键", "按键", "hotkey", "keybind", "key bind",
+                "菜单", "设置", "面板", "监控", "性能", "hud", "overlay",
+                "telemetry", "toggle", "open", "close", "first person",
+                "第一人称", "camera", "相机", "map", "地图", "console",
+                "控制台", "界面", "gui", "menu", "settings", "panel"
+            };
+            for (int i = 0; i < words.Length; i++)
+                if (lower.Contains(words[i])) return true;
+            return false;
+        }
+
+        private static string HotkeyLabel(string key, string lower)
+        {
+            bool hud = lower.Contains("hud") || lower.Contains("overlay") ||
+                       lower.Contains("telemetry") || lower.Contains("监控") ||
+                       lower.Contains("性能") || lower.Contains("面板") ||
+                       lower.Contains("performance");
+            bool first = lower.Contains("first person") || lower.Contains("第一人称") ||
+                         lower.Contains("camera") || lower.Contains("相机");
+            bool settings = lower.Contains("设置") || lower.Contains("settings") ||
+                            lower.Contains("menu") || lower.Contains("菜单");
+            if (key == "F1") return hud ? "HUD/监控" : "设置菜单";
+            if (key == "F2" || key == "F9") return hud ? "HUD" : (settings ? "设置菜单" : "监控窗");
+            if (key == "F3") return hud ? "性能面板" : (settings ? "设置菜单" : "");
+            if (key == "F4") return (settings || lower.Contains("修改器") || lower.Contains("trainer")) ? "修改器菜单" : "";
+            if (key == "F7") return first ? "第一人称" : "";
+            if (key == "F10") return "设置菜单";
+            return "";
+        }
+
+        private static void AddHotkey(List<Dictionary<string, object>> list, string key, string label)
+        {
+            if (label.Length == 0) return;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (!string.Equals(Convert.ToString(list[i]["key"]), key, StringComparison.OrdinalIgnoreCase)) continue;
+                if (HotkeyRank(label) > HotkeyRank(Convert.ToString(list[i]["label"])))
+                    list[i]["label"] = label;
+                return;
+            }
+            Dictionary<string, object> item = new Dictionary<string, object>();
+            item["key"] = key;
+            item["label"] = label;
+            list.Add(item);
+        }
+
+        private static int HotkeyRank(string label)
+        {
+            if (label == "HUD/监控") return 4;
+            if (label == "性能面板") return 4;
+            if (label == "修改器菜单") return 3;
+            if (label == "第一人称") return 3;
+            if (label == "设置菜单") return 2;
+            if (label == "HUD") return 2;
+            if (label == "监控窗") return 1;
+            return 0;
+        }
+
+        private static string LayerBodyRoot(string dir)
+        {
+            LayerScanInfo scan = ScanLayerGeneric(dir);
+            return scan != null ? scan.Root : dir;
         }
 
         private static string VersionFrom(string name)
@@ -2070,7 +3441,24 @@ namespace GTA6Launcher
             }
             string v = m.Value;
             if (v.EndsWith("-amd", StringComparison.OrdinalIgnoreCase)) v = v.Substring(0, v.Length - 4);
+            if (v.EndsWith("-FULL", StringComparison.OrdinalIgnoreCase)) v = v.Substring(0, v.Length - 5);
+            if (v.EndsWith("-UPDATE", StringComparison.OrdinalIgnoreCase)) v = v.Substring(0, v.Length - 7);
             return v.Length == 0 ? "—" : v;
+        }
+
+        private static string CleanDisplayVersion(string version)
+        {
+            string s = version ?? "";
+            string[] suffixes = new string[] { "-windows", "-win64", "-x64", "-linux", "-znver2" };
+            for (int i = 0; i < suffixes.Length; i++)
+            {
+                if (s.EndsWith(suffixes[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    s = s.Substring(0, s.Length - suffixes[i].Length);
+                    i = -1;
+                }
+            }
+            return s.Length == 0 ? "—" : s;
         }
 
         private static string BuildText(string dir, string fallback)
@@ -2197,37 +3585,32 @@ namespace GTA6Launcher
                 string root = Path.GetFullPath(victoryRoot).TrimEnd('\\') + "\\";
                 string full = Path.GetFullPath(Path.Combine(victoryRoot, layer));
                 if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
-                return Directory.Exists(full) ? full : null;
+                if (Directory.Exists(full)) return full;
+                if (File.Exists(full) && IsStandaloneExeFile(full)) return full;
+                return null;
             }
             catch { return null; }
-        }
-
-        private void WriteDefault(string name)
-        {
-            try
-            {
-                File.WriteAllText(Path.Combine(victoryRoot, "default-layer.txt"), name, new UTF8Encoding(false));
-                File.WriteAllText(Path.Combine(victoryRoot, "默认兼容层.txt"), name, new UTF8Encoding(false));
-                defaultLayer = name;
-            }
-            catch (Exception ex) { Boot.Trace("write default fail " + ex.Message); }
         }
 
         private void InstallUpdate(string layerId)
         {
             string dir = ResolveLayer(layerId);
             if (dir == null) { Toast("找不到这个兼容层目录。"); return; }
+            if (File.Exists(dir)) { InstallFileUpdate(dir); return; }
             if (IsGameRunning()) { Toast("游戏或兼容层正在运行，先关闭游戏再更新。"); return; }
 
             string name = Path.GetFileName(dir);
             string family = FamilyFrom(name);
             string key = FamilyKeyOf(name);
-            UpdateInfo info = FindUpdate(key, VersionFrom(name));
+            UpdateInfo info = FindUpdate(family, key, VersionFrom(name), name);
             if (info == null) { Toast("本地仓库里没有比当前更高的版本。"); return; }
 
+            string how = string.Equals(Path.GetExtension(info.PackagePath), ".exe", StringComparison.OrdinalIgnoreCase)
+                && key != "darner"
+                ? "做法是替换单文件启动程序，目录名改成新版本号；配置文件保留。"
+                : "做法是解压覆盖：新包文件写进当前目录，options.ini、game-dir.txt、bindings.ini 和 data/cache 保留，目录名改成新版本号。";
             DialogResult r = MessageBox.Show(
-                "把 " + family + " 从 " + VersionFrom(name) + " 更新到 " + info.Version + "？\r\n\r\n" +
-                "做法是解压覆盖：新包文件写进当前目录，options.ini、game-dir.txt、bindings.ini 和 data/cache 保留，目录名改成新版本号。",
+                "把 " + family + " 从 " + VersionFrom(name) + " 更新到 " + info.Version + "？\r\n\r\n" + how,
                 "GTA6 启动器", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (r != DialogResult.Yes) return;
 
@@ -2249,6 +3632,90 @@ namespace GTA6Launcher
                 }
                 catch { }
             });
+        }
+
+        private void InstallFileUpdate(string file)
+        {
+            string name = Path.GetFileName(file);
+            string lower = name.ToLowerInvariant();
+            if (lower.Contains("setup") || lower.Contains("installer") || lower.Contains("install"))
+            {
+                Toast("这是安装器，不参与启动器的自动更新。");
+                return;
+            }
+            if (IsGameRunning()) { Toast("游戏或兼容层正在运行，先关闭游戏再更新。"); return; }
+
+            string family = FamilyFrom(name);
+            string key = FamilyKeyOf(name);
+            string version = VersionFrom(name);
+            UpdateInfo info = FindUpdate(family, key, version, name, true);
+            if (info == null) { Toast("本地仓库里没有比当前更高的版本。"); return; }
+            if (!string.Equals(Path.GetExtension(info.PackagePath), ".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                Toast("仓库里只有压缩包，单文件启动器需要单文件 exe 包才能直接替换。");
+                return;
+            }
+
+            DialogResult r = MessageBox.Show(
+                "把单文件启动器 " + family + " 从 " + version + " 更新到 " + info.Version + "？\r\n\r\n"
+                + "做法是替换 victory 根目录里的这个 exe；旧文件移入回收站。",
+                "GTA6 启动器", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (r != DialogResult.Yes) return;
+
+            string package = info.PackagePath;
+            string targetVersion = info.Version;
+            Toast("正在更新 " + family + " 到 " + targetVersion + "…");
+            Task.Run(delegate
+            {
+                string result;
+                try { result = DoInstallFile(file, family, key, targetVersion, package); }
+                catch (Exception ex) { result = "更新失败：" + ex.Message; Boot.Trace("update file fail " + ex); }
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        Toast(result);
+                        SendLayers(null);
+                    }));
+                }
+                catch { }
+            });
+        }
+
+        private string DoInstallFile(string file, string family, string key, string version, string package)
+        {
+            if (!File.Exists(package) || !string.Equals(Path.GetExtension(package), ".exe", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("更新包不是可用的单文件 exe。");
+
+            string oldName = Path.GetFileName(file);
+            string newName = Path.GetFileName(package);
+            string target = Path.Combine(victoryRoot, newName);
+            string temp = Path.Combine(Path.GetTempPath(), "GTA6Launcher_file_" + Guid.NewGuid().ToString("N") + ".exe");
+            File.Copy(package, temp, true);
+            try
+            {
+                // 先把新包复制到临时位置，再回收旧文件，避免复制失败时把旧启动器弄丢。
+                if (File.Exists(target)) RecycleFileSafe(target);
+                if (File.Exists(file)) RecycleFileSafe(file);
+                File.Copy(temp, target, true);
+                try { File.Delete(temp); } catch { }
+            }
+            catch
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+                throw;
+            }
+
+            if (string.Equals(ReadLastUsed(), oldName, StringComparison.OrdinalIgnoreCase))
+                WriteLastUsed(newName);
+            Boot.Trace("update file ok " + family + " " + version + " -> " + newName);
+            return family + " 已更新到 " + version + "，旧单文件已移入回收站。";
+        }
+
+        private static void RecycleFileSafe(string path)
+        {
+            try { FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin); }
+            catch { try { File.Delete(path); } catch { } }
         }
 
         private string DoInstall(string dir, string family, string key, string version, string package)
@@ -2277,6 +3744,22 @@ namespace GTA6Launcher
             {
                 File.Copy(package, Path.Combine(installRoot, "darner.exe"), true);
                 try { File.WriteAllText(Path.Combine(installRoot, "版本.txt"), version + Environment.NewLine, Encoding.UTF8); } catch { }
+            }
+            else if (string.Equals(Path.GetExtension(package), ".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                // 单文件兼容层：目录里只能有一个启动 exe，替换掉旧的，不留重复程序。
+                string[] oldExes = Directory.GetFiles(installRoot, "*.exe", System.IO.SearchOption.AllDirectories);
+                if (oldExes.Length != 1)
+                    throw new InvalidOperationException("这个兼容层目录里有多个 exe，不能自动判断该替换哪一个。");
+                string oldExe = oldExes[0];
+                string exeDir = Path.GetDirectoryName(oldExe);
+                string newExe = Path.Combine(exeDir, Path.GetFileName(package));
+                File.Copy(package, newExe, true);
+                if (!string.Equals(oldExe, newExe, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { FileSystem.DeleteFile(oldExe, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin); }
+                    catch { File.Delete(oldExe); }
+                }
             }
             else
             {
@@ -2312,9 +3795,9 @@ namespace GTA6Launcher
                 Directory.Move(dir, target);
             }
 
-            string currentDefault = ReadDefault();
-            if (string.Equals(currentDefault, name, StringComparison.OrdinalIgnoreCase) || currentDefault.Length == 0)
-                WriteDefault(targetName);
+            string lastUsedBeforeUpdate = ReadLastUsed();
+            if (string.Equals(lastUsedBeforeUpdate, name, StringComparison.OrdinalIgnoreCase))
+                WriteLastUsed(targetName);
 
             CleanupOldFamily(key, targetName);
             Boot.Trace("update ok " + family + " " + version + " -> " + targetName);
@@ -2345,20 +3828,68 @@ namespace GTA6Launcher
 
         private static string FindPackageRoot(string staging)
         {
-            if (File.Exists(Path.Combine(staging, @"bin\launch.ps1"))
-                || File.Exists(Path.Combine(staging, "darner.exe"))
-                || File.Exists(Path.Combine(staging, "larp-nerr.exe")))
-                return staging;
+            string best = null;
+            int bestScore = 0;
+            ScanPackageRoots(staging, 0, ref best, ref bestScore);
+            return bestScore > 0 ? best : null;
+        }
 
-            string[] dirs = Directory.GetDirectories(staging);
+        private static void ScanPackageRoots(string dir, int depth, ref string best, ref int bestScore)
+        {
+            if (depth > 2 || !Directory.Exists(dir)) return;
+            string name = Path.GetFileName(dir);
+            if (!IsInternalPackageDir(name))
+            {
+                int score = PackageRootScore(dir);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = dir;
+                }
+            }
+            string[] dirs = Directory.GetDirectories(dir);
             for (int i = 0; i < dirs.Length; i++)
             {
-                if (File.Exists(Path.Combine(dirs[i], @"bin\launch.ps1"))
-                    || File.Exists(Path.Combine(dirs[i], "darner.exe"))
-                    || File.Exists(Path.Combine(dirs[i], "larp-nerr.exe")))
-                    return dirs[i];
+                string sub = Path.GetFileName(dirs[i]);
+                if (sub.StartsWith(".") || IsInternalPackageDir(sub)) continue;
+                ScanPackageRoots(dirs[i], depth + 1, ref best, ref bestScore);
             }
-            return null;
+        }
+
+        private static int PackageRootScore(string dir)
+        {
+            try
+            {
+                if (File.Exists(Path.Combine(dir, @"bin\launch.ps1"))) return 100;
+                if (File.Exists(Path.Combine(dir, "launch.ps1"))) return 95;
+                if (File.Exists(Path.Combine(dir, "darner.exe"))
+                    || File.Exists(Path.Combine(dir, "larp-nerr.exe"))) return 90;
+                if (File.Exists(Path.Combine(dir, "OceanDrive.exe"))
+                    || File.Exists(Path.Combine(dir, "victory.exe"))
+                    || File.Exists(Path.Combine(dir, "Vertex.exe"))) return 88;
+                if (Directory.GetFiles(dir, "*.exe").Length > 0) return 70;
+                string bin = Path.Combine(dir, "bin");
+                if (Directory.Exists(bin) && Directory.GetFiles(bin, "*.exe").Length > 0) return 50;
+                string[] scripts = Directory.GetFiles(dir, "*.cmd");
+                for (int i = 0; i < scripts.Length; i++)
+                {
+                    string n = Path.GetFileName(scripts[i]).ToLowerInvariant();
+                    if (n == "play.cmd" || n.StartsWith("series-")) return 40;
+                }
+            }
+            catch { }
+            return 0;
+        }
+
+        private static bool IsInternalPackageDir(string name)
+        {
+            string n = (name ?? "").Trim().ToLowerInvariant();
+            return n == "bin" || n == "source" || n == "src" || n == "scripts"
+                || n == "data" || n == "cache" || n == "docs" || n == "doc"
+                || n == "licenses" || n == "license" || n == "third_party"
+                || n == "thirdparty" || n == "node_modules" || n == "backup"
+                || n == "备份" || n == "redist" || n == "runtime"
+                || n == "lib" || n == "libs";
         }
 
         private static void CopyDirectory(string source, string target, bool overwrite)
@@ -2397,53 +3928,70 @@ namespace GTA6Launcher
             string dir = ResolveLayer(layer);
             if (dir == null) { Toast("找不到这个兼容层目录，可能刚被移动或改名。"); return; }
             string name = Path.GetFileName(dir);
-            WriteDefault(name);
             Boot.Trace("launch " + name + " entry=" + entry);
-            dir = LayerBodyRoot(dir);
+
+            if (File.Exists(dir))
+            {
+                try
+                {
+                    StartVisible(dir, Path.GetDirectoryName(dir));
+                    WriteLastUsed(name);
+                    AfterLaunch(minimizeAfterLaunch);
+                }
+                catch (Exception ex)
+                {
+                    Boot.Trace("launch file fail " + ex);
+                    Toast("启动失败：" + ex.Message);
+                }
+                return;
+            }
+
+            LayerScanInfo scan = ScanLayerGeneric(dir);
+            if (scan == null) { Toast("这个层里没有扫到可启动的入口。"); return; }
+            dir = scan.Root;
 
             try
             {
-                if (entry == "gui" && File.Exists(Path.Combine(dir, "larp-nerr.exe")))
+                Dictionary<string, object> picked = null;
+                for (int i = 0; i < scan.Entries.Count; i++)
                 {
-                    StartVisible(Path.Combine(dir, "larp-nerr.exe"), dir);
-                    AfterLaunch(minimizeAfterLaunch);
-                    return;
+                    if (string.Equals(Convert.ToString(scan.Entries[i]["id"]), entry, StringComparison.OrdinalIgnoreCase))
+                    {
+                        picked = scan.Entries[i];
+                        break;
+                    }
                 }
-                if (entry == "console" && File.Exists(Path.Combine(dir, "darner.exe")))
-                {
-                    StartHiddenConsole(Path.Combine(dir, "darner.exe"), dir);
-                    AfterLaunch(minimizeAfterLaunch);
-                    return;
-                }
-                if (entry == "menu" && File.Exists(Path.Combine(dir, "play.cmd")))
-                {
-                    StartMenu(dir);
-                    AfterLaunch(minimizeAfterLaunch);
-                    return;
-                }
-                if (entry == "exe")
-                {
-                    string exe = FindLayerExe(dir);
-                    if (exe.Length == 0) { Toast("这个层没有找到可启动的 exe。"); return; }
-                    StartVisible(exe, dir);
-                    AfterLaunch(minimizeAfterLaunch);
-                    return;
-                }
+                if (picked == null) picked = scan.Entries[0];
 
-                bool seriesS = entry == "s";
+                string rel = Convert.ToString(picked["file"]);
+                string full = Path.Combine(dir, rel);
+                if (!File.Exists(full)) { Toast("这个启动入口不存在：" + rel); return; }
 
-                string script = Path.Combine(dir, @"bin\launch.ps1");
-                if (!File.Exists(script)) { Toast("这个层没有可用的 bin\\launch.ps1。"); return; }
-                ProcessStartInfo ps = new ProcessStartInfo("powershell.exe");
-                ps.WorkingDirectory = gameRoot;
-                ps.UseShellExecute = !hideConsole;
-                ps.CreateNoWindow = hideConsole;
-                ps.WindowStyle = hideConsole ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
-                ps.Arguments = "-NoProfile -ExecutionPolicy Bypass" +
-                    (hideConsole ? " -WindowStyle Hidden" : "") +
-                    " -File \"" + script + "\"" +
-                    (seriesS ? " -SeriesS" : "");
-                Process.Start(ps);
+                string ext = Path.GetExtension(full).ToLowerInvariant();
+                if (ext == ".exe")
+                {
+                    if (string.Equals(Path.GetFileName(full), "darner.exe", StringComparison.OrdinalIgnoreCase))
+                        StartHiddenConsole(full, dir);
+                    else
+                        StartVisible(full, dir);
+                }
+                else if (ext == ".ps1")
+                {
+                    ProcessStartInfo ps = new ProcessStartInfo("powershell.exe");
+                    ps.WorkingDirectory = dir;
+                    ps.UseShellExecute = !hideConsole;
+                    ps.CreateNoWindow = hideConsole;
+                    ps.WindowStyle = hideConsole ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
+                    ps.Arguments = "-NoProfile -ExecutionPolicy Bypass" +
+                        (hideConsole ? " -WindowStyle Hidden" : "") +
+                        " -File \"" + full + "\"";
+                    Process.Start(ps);
+                }
+                else
+                {
+                    StartCmdFile(full, dir);
+                }
+                WriteLastUsed(name);
                 AfterLaunch(minimizeAfterLaunch);
             }
             catch (Exception ex)
@@ -2463,13 +4011,18 @@ namespace GTA6Launcher
 
         private void StartMenu(string dir)
         {
-            string cmd = Path.Combine(dir, "play.cmd");
+            StartCmdFile(Path.Combine(dir, "play.cmd"), dir);
+        }
+
+        private void StartCmdFile(string cmdFile, string workDir)
+        {
+            if (!File.Exists(cmdFile)) { Toast("找不到这个启动脚本：" + cmdFile); return; }
             ProcessStartInfo psi = new ProcessStartInfo("cmd.exe");
-            psi.WorkingDirectory = dir;
+            psi.WorkingDirectory = workDir;
             psi.UseShellExecute = !hideConsole;
             psi.CreateNoWindow = hideConsole;
             psi.WindowStyle = hideConsole ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
-            psi.Arguments = "/c \"\"" + cmd + "\"\"";
+            psi.Arguments = "/c \"\"" + cmdFile + "\"\"";
             Process.Start(psi);
         }
 
@@ -2511,7 +4064,7 @@ namespace GTA6Launcher
             {
                 ProcessStartInfo psi = new ProcessStartInfo("explorer.exe");
                 psi.UseShellExecute = true;
-                psi.Arguments = "\"" + dir + "\"";
+                psi.Arguments = File.Exists(dir) ? "/select,\"" + dir + "\"" : "\"" + dir + "\"";
                 Process.Start(psi);
             }
             catch (Exception ex) { Toast("打开目录失败：" + ex.Message); }
@@ -2608,7 +4161,7 @@ namespace GTA6Launcher
 
                     if (isTools)
                     {
-                        toolsRoot = selected;
+                        toolsRoot = NormalizeToolsRoot(selected);
                     }
                     else
                     {
@@ -2833,10 +4386,19 @@ namespace GTA6Launcher
 
         private void AfterLaunch(bool minimizeAfterLaunch)
         {
-            if (!minimizeAfterLaunch) return;
             try
             {
-                BeginInvoke(new Action(delegate { HideToTray(); }));
+                BeginInvoke(new Action(delegate
+                {
+                    if (minimizeAfterLaunch)
+                    {
+                        HideToTray();
+                        return;
+                    }
+                    if (!Visible) Show();
+                    ShowInTaskbar = true;
+                    WindowState = FormWindowState.Minimized;
+                }));
             }
             catch { }
         }
@@ -2933,6 +4495,25 @@ namespace GTA6Launcher
         {
             try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
             catch { return false; }
+        }
+
+        private static string NormalizeToolsRoot(string path)
+        {
+            try
+            {
+                string full = Path.GetFullPath((path ?? "").Trim());
+                string trimmed = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string name = Path.GetFileName(trimmed);
+                // 用户选中“01-启动器可安装 / 02-必须手动打开 / 03-外部工具”时，工具库根应是它们的父目录“工具”。
+                if (Regex.IsMatch(name ?? "", @"^\s*0?[123]\s*[-_ ]"))
+                {
+                    string parent = Path.GetDirectoryName(trimmed);
+                    if (!string.IsNullOrEmpty(parent) && SamePath(Path.GetFileName(parent), "工具"))
+                        return parent;
+                }
+                return full;
+            }
+            catch { return path ?? ""; }
         }
 
         private static string ReadResource(string name)

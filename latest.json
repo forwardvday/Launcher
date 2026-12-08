@@ -1,6 +1,6 @@
 {
-  "version": "1.4",
-  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.4/launcher-v1.4.zip",
-  "sha256": "87864980e72dfa1839f0019b288865cc6879e443e4db1e76409b708221eb5fb4",
-  "notes": "Launcher V1.4: configurable local repository, separate repository monitor, overlay updates matched by flavor (NVIDIA / AMD / Linux), nested Larp folder detection."
+  "version": "1.5",
+  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.5/launcher-v1.5.zip",
+  "sha256": "F7859642633590A71F2214FFB3B8BA85116F8CCEC60A22DC2F084DDC92E92812",
+  "notes": "Launcher V1.5: standalone EXE build detection and single-file updates, multi-folder and multi-package update search, per-entry and README/BUILD-based AMD detection, and taskbar/tray behavior for minimize-after-launch."
 }
