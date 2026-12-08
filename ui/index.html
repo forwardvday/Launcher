@@ -1526,7 +1526,7 @@
     const launch = hasSeriesXs(b) ? 'seriaes X / seriaes S' : L('直接启动', 'Launch directly');
     return [project, hotkeys, launch].filter(Boolean).join(' · ');
   }
-  function buildTitle(b){ return b ? (b.displayName || b.folder || b.family || '—') : '—'; }
+  function buildTitle(b){ return b ? (b.folder || b.displayName || b.family || '—') : '—'; }
   function folderHasVersion(b){
     const f = String(b && b.folder || '').toLowerCase();
     const v = String(b && b.version || '').toLowerCase();

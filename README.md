@@ -30,6 +30,7 @@ The package contains:
 - Packages extracted with a nested `Larp\` directory are detected.
 - Older build folders are moved to the Recycle Bin, never deleted permanently.
 - Build subtitles show the project name, only the F-key hotkeys, and the launch mode (`seriaes X / seriaes S` or direct launch); project names are not machine-translated and fallback names omit version numbers.
+- Build titles use the raw folder or file name, including its version, while subtitles keep the cleaned project name and F-key/launch details.
 
 ## Source
 

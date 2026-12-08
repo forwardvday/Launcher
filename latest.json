@@ -1,6 +1,6 @@
 {
   "version": "1.7",
   "url": "https://github.com/forwardvday/Launcher/releases/download/v1.7/launcher-v1.7.zip",
-  "sha256": "9F41E2C1457E7A2B72A23570A27860D2693ED20EAEC08AC6C9EA2A9500AE9AA2",
-  "notes": "Launcher V1.7 compatibility-layer update fix: before overwriting a build folder, the launcher now checks for directory locks, write access, package integrity and free space. If the folder is held by a game, configure script, cmd/PowerShell or another process, the update stops with a clear message before touching any file. Existing V1.7 features are unchanged.\n\nV1.7 UI fix: build subtitles now show the project name, only the F-key hotkeys, and the launch mode (seriaes X / seriaes S or direct launch); project names are not machine-translated and fallback names omit version numbers."
+  "sha256": "E3591C8841F2F9D206B11ECB83AF2922BEA2E9DCD881B0FF116CB4A3D4CD8596",
+  "notes": "Launcher V1.7 compatibility-layer update fix: before overwriting a build folder, the launcher now checks for directory locks, write access, package integrity and free space. If the folder is held by a game, configure script, cmd/PowerShell or another process, the update stops with a clear message before touching any file. Existing V1.7 features are unchanged.\n\nV1.7 UI fix: build subtitles now show the project name, only the F-key hotkeys, and the launch mode (seriaes X / seriaes S or direct launch); project names are not machine-translated and fallback names omit version numbers.\n\nV1.7 title fix: build titles now use the raw folder or file name, including its version; subtitles keep the cleaned project name and F-key/launch details."
 }
