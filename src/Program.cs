@@ -172,7 +172,7 @@ namespace GTA6Launcher
         private const double DefaultBackgroundLuma = 0.10;
         private bool closeToTray = true;
         private bool restoreSize = true;
-        private bool hideConsole = true;
+        private bool hideConsole = false;
         private bool desktopNotice = true;
         private bool showVersion = true;
         private bool minimizeAfterLaunch = false;
@@ -185,7 +185,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.5";
+        private const string LauncherVersion = "1.6";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
@@ -1180,19 +1180,37 @@ namespace GTA6Launcher
             }
             bool folderAmd = key.EndsWith("-amd", StringComparison.OrdinalIgnoreCase);
             bool docsAmd = DocsLookAmd(dir, scan.Root);
-            bool allEntryAmd = true;
-            for (int i = 0; i < scan.Entries.Count; i++)
-            {
-                if (!Convert.ToBoolean(scan.Entries[i]["amd"])) { allEntryAmd = false; break; }
-            }
-            bool isAmd = folderAmd || docsAmd || (scan.Entries.Count > 0 && allEntryAmd);
 
-            List<Dictionary<string, object>> entries = scan.Entries;
+            List<Dictionary<string, object>> allEntries = scan.Entries;
+            List<Dictionary<string, object>> entries = new List<Dictionary<string, object>>();
+            bool hasConfigure = false;
+            string setupEntry = "";
+            for (int i = 0; i < allEntries.Count; i++)
+            {
+                string entryFile = Convert.ToString(allEntries[i]["file"]);
+                string entryName = Path.GetFileName(entryFile);
+                if (string.Equals(entryName, "configure.cmd", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(entryName, "configure.bat", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasConfigure = true;
+                    setupEntry = Convert.ToString(allEntries[i]["id"]);
+                    continue;
+                }
+                entries.Add(allEntries[i]);
+            }
+
+            bool allEntryAmd = true;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (!Convert.ToBoolean(entries[i]["amd"])) { allEntryAmd = false; break; }
+            }
+            bool isAmd = folderAmd || docsAmd || (entries.Count > 0 && allEntryAmd);
             if (folderAmd || docsAmd)
             {
                 for (int i = 0; i < entries.Count; i++) entries[i]["amd"] = true;
             }
             List<Dictionary<string, object>> hotkeys = MergeHotkeys(Hotkeys(key), scan.Hotkeys);
+            bool configured = IsLayerConfigured(dir);
 
             string desc = Desc(key);
             if (string.IsNullOrEmpty(desc) || desc == "兼容层 · 扫描目录")
@@ -1232,8 +1250,12 @@ namespace GTA6Launcher
             layer["hotkeys"] = hotkeys;
             layer["tools"] = Tools(key);
             layer["note"] = "扫描自 " + LayerRootName() + "\\" + name + "；启动器只负责启动和记录日志。";
-            layer["entry"] = Convert.ToString(entries[0]["id"]);
+            layer["entry"] = entries.Count > 0 ? Convert.ToString(entries[0]["id"]) : "";
             layer["entries"] = entries;
+            layer["hasConfigure"] = hasConfigure;
+            layer["configured"] = configured;
+            layer["needsSetup"] = hasConfigure && !configured;
+            layer["setupEntry"] = setupEntry;
             layer["lastUsed"] = false;
 
             UpdateInfo update = FindUpdate(family, key, version, name);
@@ -1242,6 +1264,40 @@ namespace GTA6Launcher
             layer["latestPackage"] = update != null ? update.PackagePath : "";
             layer["updateNote"] = update != null ? "本地源码仓库已有 " + ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : "";
             return layer;
+        }
+
+        private static bool IsLayerConfigured(string dir)
+        {
+            try
+            {
+                string gameDirFile = Path.Combine(dir, "game-dir.txt");
+                if (File.Exists(gameDirFile))
+                {
+                    string value = File.ReadAllText(gameDirFile).Trim().Trim('"');
+                    if (value.Length > 0 && File.Exists(Path.Combine(value, "game_scarlett_master.exe")))
+                        return true;
+                }
+
+                string[] iniFiles = new string[]
+                {
+                    Path.Combine(dir, "options.ini"),
+                    Path.Combine(dir, "bin", "options.ini")
+                };
+                for (int i = 0; i < iniFiles.Length; i++)
+                {
+                    if (!File.Exists(iniFiles[i])) continue;
+                    foreach (string line in File.ReadAllLines(iniFiles[i]))
+                    {
+                        Match m = Regex.Match(line, @"^\s*game_dir\s*=\s*(.*)$", RegexOptions.IgnoreCase);
+                        if (!m.Success) continue;
+                        string value = m.Groups[1].Value.Trim().Trim('"');
+                        if (value.Length > 0 && File.Exists(Path.Combine(value, "game_scarlett_master.exe")))
+                            return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
         }
 
         private static bool IsStandaloneExeFile(string file)
@@ -3105,10 +3161,10 @@ namespace GTA6Launcher
 
         private static readonly string[] LayerSkipFileParts = new string[]
         {
-            "configure", "update-from", "uninstall", "remove", "setup", "install",
+            "update-from", "uninstall", "remove", "setup", "install",
             "nv-profile", "zip-logs", "crash", "report", "bootstrap", "vc_redist",
             "dxsetup", "readme", "license", "changelog", "optional", "defender",
-            "exclusion", "runasadmin", "run-as-admin"
+            "exclusion", "runasadmin", "run-as-admin", "fixer", "gpufixer"
         };
 
         /// <summary>
@@ -3199,7 +3255,7 @@ namespace GTA6Launcher
             string name = Path.GetFileName(file);
             string lower = name.ToLowerInvariant();
             string ext = Path.GetExtension(lower);
-            if (ext != ".exe" && ext != ".cmd" && ext != ".bat" && ext != ".ps1") return false;
+            if (ext != ".exe" && ext != ".cmd" && ext != ".bat") return false;
             if (lower.StartsWith(".")) return false;
             for (int i = 0; i < LayerSkipFileParts.Length; i++)
                 if (lower.Contains(LayerSkipFileParts[i])) return false;

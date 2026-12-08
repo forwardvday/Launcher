@@ -307,6 +307,18 @@
     background:rgba(255,200,87,.14);color:#ffe6b5;font-size:9.5px;cursor:pointer;white-space:nowrap;
   }
   .update-banner button:hover{background:rgba(255,200,87,.24)}
+  .setup-banner{
+    display:flex;align-items:center;gap:9px;margin:10px 0 0;padding:9px 10px;
+    border-radius:9px;border:1px solid rgba(65,230,255,.30);
+    background:linear-gradient(90deg,rgba(65,230,255,.11),rgba(65,230,255,.025));
+    font-size:10.5px;color:#c8f5ff;
+  }
+  .setup-banner span{flex:1;min-width:0;line-height:1.45}
+  .setup-banner button{
+    height:25px;padding:0 9px;border-radius:6px;border:1px solid rgba(65,230,255,.38);
+    background:rgba(65,230,255,.13);color:#c8f5ff;font-size:9.5px;cursor:pointer;white-space:nowrap;
+  }
+  .setup-banner button:hover{background:rgba(65,230,255,.22)}
   .chev{font-size:17px;line-height:1;color:var(--dim);flex-shrink:0}
   .dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex-shrink:0}
   .dot.ready{background:var(--green);box-shadow:0 0 8px rgba(92,225,162,.4)}
@@ -1514,9 +1526,8 @@
     const raw = entry && entry.file ? String(entry.file) : '';
     const base = raw.split(/[\\/]/).pop() || '';
     if (!base) return '—';
-    const label = base.replace(/\.(cmd|bat|ps1)$/i, '');
-    const alreadyNamed = /amd|fsr|fidelityfx|radeon/i.test(label);
-    return label + (entry && entry.amd && !alreadyNamed ? L(' · AMD', ' · AMD') : '');
+    const alreadyNamed = /amd|fsr|fidelityfx|radeon/i.test(base);
+    return base + (entry && entry.amd && !alreadyNamed ? L(' · AMD', ' · AMD') : '');
   }
   function toolTitle(name){
     const raw = String(name || '');
@@ -1601,7 +1612,8 @@
     if (!Array.isArray(list)) return;
     builds = list;
     if (!builds.some(b => b.id === state.selected)) {
-      state.selected = builds.length ? builds[0].id : '';
+      const last = builds.find(b => b.lastUsed);
+      state.selected = last ? last.id : (builds.length ? builds[0].id : '');
     }
     const navCount = document.querySelector('.nav-count');
     if (navCount) navCount.textContent = builds.length;
@@ -1943,6 +1955,8 @@
       return;
     }
     const selectedEntry = getEntry(b);
+    const setupEntry = b.needsSetup ? (b.entries || []).find(e => e.id === b.setupEntry) : null;
+    const setupLabel = setupEntry ? entryFileLabel(setupEntry) : 'configure.cmd';
     panel.style.setProperty('--accent', b.accent);
 
     const toolRows = detailToolRows(b);
@@ -1968,6 +1982,7 @@
         </div>
         ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(b.isFile ? L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会替换这个单文件启动器，旧文件进回收站`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update replaces this single-file launcher and sends the old file to the recycle bin.`) : L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会解压覆盖，配置和缓存保留`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update extracts over the folder and keeps config/cache.`))}</span><button id="updateBtn" type="button">${escHtml(L(`更新到 ${b.latestVersion}`, `Update to ${b.latestVersion}`))}</button></div>` : ''}
         ${hotkeyMarkup}
+        ${b.needsSetup ? `<div class="setup-banner"><span>${escHtml(L(`第一次打开：先运行 ${setupLabel} 设置游戏目录，否则无法启动。设置完成后这条提示会自动消失。`, `First launch: run ${setupLabel} to set the game folder first, otherwise the game will not start. This notice disappears after setup.`))}</span><button id="setupBtn" type="button">${escHtml(L(`运行 ${setupLabel}`, `Run ${setupLabel}`))}</button></div>` : ''}
       </div>
 
       <div class="meta-grid two">
@@ -2018,6 +2033,11 @@
       state.entries[b.id] = option.dataset.value;
       closeDropdowns();
       renderDetail();
+    });
+    $('#setupBtn')?.addEventListener('click', () => {
+      if (!hostPost({cmd:'launch', layer:b.id, entry:b.setupEntry, minimize:false})) {
+        showToast(L('请从 GTA6 启动器打开本页面。', 'Open this page from the GTA6 Launcher.'));
+      }
     });
     $('#launchBtn')?.addEventListener('click', () => {
       if (disabled) { showToast(L('原仓库入口还没接入；先在六家里选一个。', 'The upstream entry is not connected yet; pick one of the six builds first.')); return; }
