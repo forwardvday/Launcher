@@ -185,7 +185,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.6";
+        private const string LauncherVersion = "1.7";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
@@ -928,7 +928,8 @@ namespace GTA6Launcher
                     string layer = msg.ContainsKey("layer") ? Convert.ToString(msg["layer"]) : "";
                     string entry = msg.ContainsKey("entry") ? Convert.ToString(msg["entry"]) : "";
                     bool minimizeAfterLaunch = msg.ContainsKey("minimize") && Convert.ToBoolean(msg["minimize"]);
-                    LaunchLayer(layer, entry, minimizeAfterLaunch);
+                    bool forceVisible = msg.ContainsKey("setup") && Convert.ToBoolean(msg["setup"]);
+                    LaunchLayer(layer, entry, minimizeAfterLaunch, forceVisible);
                     return;
                 }
                 if (cmd == "open")
@@ -1211,6 +1212,10 @@ namespace GTA6Launcher
             }
             List<Dictionary<string, object>> hotkeys = MergeHotkeys(Hotkeys(key), scan.Hotkeys);
             bool configured = IsLayerConfigured(dir);
+            bool hasDlss = HasLayerLibrary(dir, "dlss", "nvngx_dlss.dll");
+            bool hasStreamline = HasLayerLibrary(dir, "streamline", "sl.dlss_g.dll");
+            bool hasFsr = HasLayerLibrary(dir, "fsr", "amd_fidelityfx_framegeneration_dx12.dll");
+            bool componentsMissing = !hasDlss && !hasStreamline && !hasFsr;
 
             string desc = Desc(key);
             if (string.IsNullOrEmpty(desc) || desc == "兼容层 · 扫描目录")
@@ -1255,7 +1260,14 @@ namespace GTA6Launcher
             layer["hasConfigure"] = hasConfigure;
             layer["configured"] = configured;
             layer["needsSetup"] = hasConfigure && !configured;
+            layer["needsComponents"] = hasConfigure && configured && componentsMissing;
             layer["setupEntry"] = setupEntry;
+            layer["libraryStatus"] = new Dictionary<string, object>
+            {
+                { "dlss", hasDlss },
+                { "streamline", hasStreamline },
+                { "fsr", hasFsr }
+            };
             layer["lastUsed"] = false;
 
             UpdateInfo update = FindUpdate(family, key, version, name);
@@ -1298,6 +1310,15 @@ namespace GTA6Launcher
             }
             catch { }
             return false;
+        }
+
+        private static bool HasLayerLibrary(string dir, string folder, string file)
+        {
+            try
+            {
+                return File.Exists(Path.Combine(dir, "bin", folder, file));
+            }
+            catch { return false; }
         }
 
         private static bool IsStandaloneExeFile(string file)
@@ -3979,7 +4000,7 @@ namespace GTA6Launcher
             return false;
         }
 
-        private void LaunchLayer(string layer, string entry, bool minimizeAfterLaunch)
+        private void LaunchLayer(string layer, string entry, bool minimizeAfterLaunch, bool forceVisible)
         {
             string dir = ResolveLayer(layer);
             if (dir == null) { Toast("找不到这个兼容层目录，可能刚被移动或改名。"); return; }
@@ -4033,19 +4054,20 @@ namespace GTA6Launcher
                 }
                 else if (ext == ".ps1")
                 {
+                    bool hidden = hideConsole && !forceVisible;
                     ProcessStartInfo ps = new ProcessStartInfo("powershell.exe");
                     ps.WorkingDirectory = dir;
-                    ps.UseShellExecute = !hideConsole;
-                    ps.CreateNoWindow = hideConsole;
-                    ps.WindowStyle = hideConsole ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
+                    ps.UseShellExecute = !hidden;
+                    ps.CreateNoWindow = hidden;
+                    ps.WindowStyle = hidden ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
                     ps.Arguments = "-NoProfile -ExecutionPolicy Bypass" +
-                        (hideConsole ? " -WindowStyle Hidden" : "") +
+                        (hidden ? " -WindowStyle Hidden" : "") +
                         " -File \"" + full + "\"";
                     Process.Start(ps);
                 }
                 else
                 {
-                    StartCmdFile(full, dir);
+                    StartCmdFile(full, dir, forceVisible);
                 }
                 WriteLastUsed(name);
                 AfterLaunch(minimizeAfterLaunch);
@@ -4070,14 +4092,15 @@ namespace GTA6Launcher
             StartCmdFile(Path.Combine(dir, "play.cmd"), dir);
         }
 
-        private void StartCmdFile(string cmdFile, string workDir)
+        private void StartCmdFile(string cmdFile, string workDir, bool forceVisible = false)
         {
             if (!File.Exists(cmdFile)) { Toast("找不到这个启动脚本：" + cmdFile); return; }
+            bool hidden = hideConsole && !forceVisible;
             ProcessStartInfo psi = new ProcessStartInfo("cmd.exe");
             psi.WorkingDirectory = workDir;
-            psi.UseShellExecute = !hideConsole;
-            psi.CreateNoWindow = hideConsole;
-            psi.WindowStyle = hideConsole ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
+            psi.UseShellExecute = !hidden;
+            psi.CreateNoWindow = hidden;
+            psi.WindowStyle = hidden ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
             psi.Arguments = "/c \"\"" + cmdFile + "\"\"";
             Process.Start(psi);
         }

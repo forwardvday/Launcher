@@ -1,10 +1,10 @@
 # Launcher
 
-Game launcher V1.6 for Windows.
+Game launcher V1.7 for Windows.
 
 ## Download
 
-Download `launcher-v1.6.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.7.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
@@ -16,6 +16,8 @@ The package contains:
 - Detects installed builds (LARP, CNF-Larp, Gimzzy, DelusionFix and others) and shows version and flavor.
 - Detects every `.cmd` and `.exe` launch entry, including `configure.cmd`; setup commands stay out of the launch-entry picker so only game launch entries are listed.
 - When a build has `configure.cmd` but no valid `game-dir.txt` or `options.ini` game folder, the detail panel shows a first-run setup notice with a button to run `configure.cmd`; the notice disappears once setup is complete.
+- When the game folder is already set but no DLSS, Streamline or FSR runtime is present under `bin`, a second setup notice asks you to run `configure.cmd` and install one of those components; the notice clears after installation.
+- Setup commands launched from either notice always open a visible console, even when CMD hiding is enabled; hiding still applies only to normal game launch commands.
 - Detects standalone `.exe` launchers placed in the build root, reads their product name and version, and supports replacing them during updates; the old executable goes to the Recycle Bin.
 - Searches every matching project folder for updates, selects the highest version, and prefers the correct package type.
 - AMD detection works per launch entry and package: filenames, executable metadata, script contents, and README/BUILD/build-info files are checked; mixed packages are not branded AMD at build level, and AMD entries are marked individually.

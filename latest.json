@@ -1,6 +1,6 @@
 {
-  "version": "1.6",
-  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.6/launcher-v1.6.zip",
-  "sha256": "ABF33E3D9DB6D645FF1C4F1AF072309CDF6AF3CBB86B4A71BC95EE853B2341A4",
-  "notes": "Launcher V1.6: detects all .cmd/.exe launch entries including configure.cmd, keeps setup commands out of the launch picker, and shows a first-run setup notice with a button to run configure.cmd; the notice clears once game-dir.txt or options.ini points to a valid game folder."
+  "version": "1.7",
+  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.7/launcher-v1.7.zip",
+  "sha256": "8BC4CEAB8AAD4F3EFA2BF2C6E8EDD45D3329E83E8C63AD5F8F9995CE166B5ABF",
+  "notes": "Launcher V1.7: adds a second setup notice when a build has a valid game folder but DLSS, Streamline and FSR are all missing; setup commands launched from the notice always open a visible console, while CMD hiding still applies only to normal game launches."
 }

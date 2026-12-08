@@ -1955,7 +1955,7 @@
       return;
     }
     const selectedEntry = getEntry(b);
-    const setupEntry = b.needsSetup ? (b.entries || []).find(e => e.id === b.setupEntry) : null;
+    const setupEntry = (b.needsSetup || b.needsComponents) ? (b.entries || []).find(e => e.id === b.setupEntry) : null;
     const setupLabel = setupEntry ? entryFileLabel(setupEntry) : 'configure.cmd';
     panel.style.setProperty('--accent', b.accent);
 
@@ -1983,6 +1983,7 @@
         ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(b.isFile ? L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会替换这个单文件启动器，旧文件进回收站`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update replaces this single-file launcher and sends the old file to the recycle bin.`) : L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会解压覆盖，配置和缓存保留`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update extracts over the folder and keeps config/cache.`))}</span><button id="updateBtn" type="button">${escHtml(L(`更新到 ${b.latestVersion}`, `Update to ${b.latestVersion}`))}</button></div>` : ''}
         ${hotkeyMarkup}
         ${b.needsSetup ? `<div class="setup-banner"><span>${escHtml(L(`第一次打开：先运行 ${setupLabel} 设置游戏目录，否则无法启动。设置完成后这条提示会自动消失。`, `First launch: run ${setupLabel} to set the game folder first, otherwise the game will not start. This notice disappears after setup.`))}</span><button id="setupBtn" type="button">${escHtml(L(`运行 ${setupLabel}`, `Run ${setupLabel}`))}</button></div>` : ''}
+        ${b.needsComponents ? `<div class="setup-banner"><span>${escHtml(L(`先运行 ${setupLabel}，安装 DLSS、Streamline 或 FSR；安装完成后这条提示会自动消失。`, `Run ${setupLabel} first to install DLSS, Streamline or FSR. This notice disappears after installation.`))}</span><button id="setupBtn" type="button">${escHtml(L(`运行 ${setupLabel}`, `Run ${setupLabel}`))}</button></div>` : ''}
       </div>
 
       <div class="meta-grid two">
@@ -2035,7 +2036,7 @@
       renderDetail();
     });
     $('#setupBtn')?.addEventListener('click', () => {
-      if (!hostPost({cmd:'launch', layer:b.id, entry:b.setupEntry, minimize:false})) {
+      if (!hostPost({cmd:'launch', layer:b.id, entry:b.setupEntry, minimize:false, setup:true})) {
         showToast(L('请从 GTA6 启动器打开本页面。', 'Open this page from the GTA6 Launcher.'));
       }
     });
@@ -2321,7 +2322,7 @@
       showToast(L(`${zhLabel}：已${on ? '开启' : '关闭'}`, `${enLabel}: ${on ? 'on' : 'off'}`));
     });
   }
-  bindSettingsSwitch('hideConsoleSwitch', 'hideConsole', 'hideConsole', '隐藏 CMD / PowerShell 窗口', 'Hide CMD / PowerShell windows');
+  bindSettingsSwitch('hideConsoleSwitch', 'hideConsole', 'hideConsole', '隐藏游戏启动 CMD / PowerShell 窗口', 'Hide CMD / PowerShell windows for game launch');
   bindSettingsSwitch('closeToTraySwitch', 'closeToTray', 'closeToTray', '关闭时最小化到托盘', 'Minimize to tray on close');
   bindSettingsSwitch('desktopNoticeSwitch', 'desktopNotice', 'desktopNotice', '桌面更新提醒', 'Desktop update notice');
   bindSettingsSwitch('redDotSwitch', 'redDot', 'redDot', '启动器红点', 'Launcher red dot');
