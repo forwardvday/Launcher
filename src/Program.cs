@@ -1996,6 +1996,11 @@ namespace GTA6Launcher
             @"(v?\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d+)?(?:-test)?|v?\d+\.\d+(?:\.\d+)?(?:-test)?)",
             RegexOptions.IgnoreCase);
 
+        // 有些发布包只写单数字版本，例如 "Gimzzy-Larp V4.zip"；它不是点分版本，但仍然是有效版本。
+        private static readonly Regex SingleVersionRx = new Regex(
+            @"(?i)(?:^|[^a-z0-9])?v(?<num>\d{1,3})(?=$|[^a-z0-9])",
+            RegexOptions.IgnoreCase);
+
         private static string FileVersion(string name)
         {
             // 包名里可能同时有 stage 号和真正的版本号（如 stage17.2-v2.0.2）。
@@ -2014,7 +2019,13 @@ namespace GTA6Launcher
                 }
             }
             if (lastV != null) return lastV.Value;
-            return last != null ? last.Value : "";
+            if (last != null) return last.Value;
+
+            // 包名没有点分版本时，再识别一次单数字版本（V4），否则更新包会被直接跳过。
+            Match single = SingleVersionRx.Match(name ?? "");
+            if (single.Success)
+                return "v" + single.Groups["num"].Value;
+            return "";
         }
 
         private static string StripV(string v)

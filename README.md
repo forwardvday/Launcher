@@ -20,6 +20,7 @@ The package contains:
 - Setup commands launched from either notice always open a visible console, even when CMD hiding is enabled; hiding still applies only to normal game launch commands.
 - Detects standalone `.exe` launchers placed in the build root, reads their product name and version, and supports replacing them during updates; the old executable goes to the Recycle Bin.
 - Searches every matching project folder for updates, selects the highest version, and prefers the correct package type.
+- Recognizes single-number build versions such as `V4` as updates, not only dotted versions like `1.2.5`.
 - AMD detection works per launch entry and package: filenames, executable metadata, script contents, and README/BUILD/build-info files are checked; mixed packages are not branded AMD at build level, and AMD entries are marked individually.
 - "Minimize to tray after launch" is off by default: after the game starts the launcher minimizes to the taskbar. Turn it on to hide to the tray without stealing focus.
 - LARP NVIDIA, AMD and Linux packages share one badge and color; version labels show AMD or Linux.
