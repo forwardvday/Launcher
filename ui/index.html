@@ -1466,7 +1466,6 @@
       if (text) texts.push(text);
     };
     (Array.isArray(builds) ? builds : []).forEach(b => {
-      add(b && b.desc);
       add(b && b.note);
     });
     (Array.isArray(state.toolItems) ? state.toolItems : []).forEach(item => add(item && item.summary));
@@ -1514,6 +1513,18 @@
       try { localStorage.setItem('gta6.launcher.translations', JSON.stringify(translationCache)); } catch (e) { }
       rerenderAfterTranslation();
     }
+  }
+  function hasSeriesXs(b){
+    if (b && b.launchXs) return true;
+    const raw = ((b && b.entries) || []).map(e => String((e && e.file) || '')).join('|').toLowerCase();
+    return /series[-_ ]?x/.test(raw) && /series[-_ ]?s/.test(raw);
+  }
+  function buildDesc(b){
+    if (!b) return '';
+    const project = String(b.projectName || b.family || b.displayName || '').trim();
+    const hotkeys = String(b.hotkeysText || ((b.hotkeys || []).map(h => h && h.key).filter(Boolean).join('/'))).trim();
+    const launch = hasSeriesXs(b) ? 'seriaes X / seriaes S' : L('直接启动', 'Launch directly');
+    return [project, hotkeys, launch].filter(Boolean).join(' · ');
   }
   function buildTitle(b){ return b ? (b.displayName || b.folder || b.family || '—') : '—'; }
   function folderHasVersion(b){
@@ -1882,7 +1893,7 @@
         <span class="build-main">
           <span class="build-name"><strong>${escHtml(buildTitle(b))}</strong>${updateChip}</span>
           <span class="build-bottom">
-            <span class="build-desc">${escHtml(tr(b.desc))}</span>
+            <span class="build-desc">${escHtml(buildDesc(b))}</span>
             ${versionChip}
           </span>
         </span>

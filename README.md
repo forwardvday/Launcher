@@ -29,6 +29,7 @@ The package contains:
 - Before installing a compatibility-layer update, the launcher runs a preflight check for directory locks, write access, package integrity and free space. If the folder is held by a game, configure script, `cmd`/PowerShell or another process, the update stops before overwriting any file.
 - Packages extracted with a nested `Larp\` directory are detected.
 - Older build folders are moved to the Recycle Bin, never deleted permanently.
+- Build subtitles show the project name, only the F-key hotkeys, and the launch mode (`seriaes X / seriaes S` or direct launch); project names are not machine-translated and fallback names omit version numbers.
 
 ## Source
 

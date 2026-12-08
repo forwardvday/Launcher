@@ -1210,19 +1210,23 @@ namespace GTA6Launcher
             {
                 for (int i = 0; i < entries.Count; i++) entries[i]["amd"] = true;
             }
-            List<Dictionary<string, object>> hotkeys = MergeHotkeys(Hotkeys(key), scan.Hotkeys);
+            List<Dictionary<string, object>> hotkeys = IsKnownFamilyKey(key)
+                ? Hotkeys(key)
+                : MergeHotkeys(Hotkeys(key), scan.Hotkeys);
             bool configured = IsLayerConfigured(dir);
             bool hasDlss = HasLayerLibrary(dir, "dlss", "nvngx_dlss.dll");
             bool hasStreamline = HasLayerLibrary(dir, "streamline", "sl.dlss_g.dll");
             bool hasFsr = HasLayerLibrary(dir, "fsr", "amd_fidelityfx_framegeneration_dx12.dll");
             bool componentsMissing = !hasDlss && !hasStreamline && !hasFsr;
 
-            string desc = Desc(key);
-            if (string.IsNullOrEmpty(desc) || desc == "兼容层 · 扫描目录")
-            {
-                string keys = HotkeyKeys(hotkeys);
-                desc = family + (keys.Length > 0 ? " · " + keys + " 菜单" : " · 直接启动");
-            }
+            string projectFallback = CleanProjectName(name);
+            if (projectFallback.Length == 0) projectFallback = family;
+            string projectName = ProjectNameFrom(dir, projectFallback);
+            if (projectName.Length == 0) projectName = projectFallback;
+            string keys = HotkeyKeys(hotkeys);
+            bool launchXs = HasSeriesXs(entries);
+            string launchText = launchXs ? "seriaes X / seriaes S" : "直接启动";
+            string desc = projectName + (keys.Length > 0 ? " · " + keys : "") + " · " + launchText;
 
             bool isDarner = key == "darner";
             bool known = IsKnownFamilyKey(key);
@@ -1245,6 +1249,9 @@ namespace GTA6Launcher
                 : shownVersion;
             layer["exactVersion"] = BuildExact(dir, shownVersion);
             layer["desc"] = desc;
+            layer["projectName"] = projectName;
+            layer["hotkeysText"] = keys;
+            layer["launchXs"] = launchXs;
             layer["tag"] = tag;
             layer["status"] = isDarner ? "测试" : "就绪";
             layer["statusKey"] = isDarner ? "test" : "ready";
@@ -1379,7 +1386,13 @@ namespace GTA6Launcher
                 ? (shownVersion.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0 ? shownVersion : "AMD " + shownVersion)
                 : shownVersion;
             layer["exactVersion"] = shownVersion;
-            layer["desc"] = family + (installer ? " · 单文件安装器" : " · 单文件启动器");
+            string projectName = CleanProjectName(family);
+            if (projectName.Length == 0) projectName = CleanProjectName(Path.GetFileNameWithoutExtension(name));
+            string projectLabel = projectName.Length > 0 ? projectName : name;
+            layer["desc"] = projectLabel + " · 直接启动";
+            layer["projectName"] = projectLabel;
+            layer["hotkeysText"] = "";
+            layer["launchXs"] = false;
             layer["tag"] = installer ? "安装器" : tag;
             layer["status"] = "就绪";
             layer["statusKey"] = "ready";
@@ -1420,10 +1433,30 @@ namespace GTA6Launcher
             List<string> keys = new List<string>();
             for (int i = 0; i < hotkeys.Count; i++)
             {
-                string k = Convert.ToString(hotkeys[i]["key"]);
-                if (k.Length > 0) keys.Add(k);
+                string k = Convert.ToString(hotkeys[i]["key"]).Trim();
+                if (!Regex.IsMatch(k, @"^F\d+$", RegexOptions.IgnoreCase)) continue;
+                bool found = false;
+                for (int j = 0; j < keys.Count; j++)
+                {
+                    if (string.Equals(keys[j], k, StringComparison.OrdinalIgnoreCase)) { found = true; break; }
+                }
+                if (!found) keys.Add(k.ToUpperInvariant());
             }
             return string.Join("/", keys.ToArray());
+        }
+
+        private static bool HasSeriesXs(List<Dictionary<string, object>> entries)
+        {
+            bool hasX = false;
+            bool hasS = false;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                string file = Convert.ToString(entries[i]["file"]);
+                string name = Path.GetFileName(file).ToLowerInvariant();
+                if (Regex.IsMatch(name, @"series[-_ ]?x")) hasX = true;
+                if (Regex.IsMatch(name, @"series[-_ ]?s")) hasS = true;
+            }
+            return hasX && hasS;
         }
 
         private static List<Dictionary<string, object>> MergeHotkeys(
@@ -2730,24 +2763,6 @@ namespace GTA6Launcher
             return fallback;
         }
 
-        private static string Desc(string key)
-        {
-            if (key == "larp") return "上游原版 · F9/F10/F7 · X/S";
-            if (key == "larp-amd") return "上游 AMD 版 · F9/F10/F7 · X/S";
-            if (key == "larp-linux") return "上游 Linux 版 · F9/F10/F7 · X/S";
-            if (key == "larpcity" || key == "larpcity-amd") return "LarpCity 整合 · F9/F10/F7 · X/S";
-            if (key == "cnf") return "CNF 整合 · F9/F10 · X/S";
-            if (key == "nerr") return "Nerr 启动器 · F9/F10 · GUI/X/S";
-            if (key == "delusion") return "画质修正 · F9/F10 · X/S";
-            if (key == "darner") return "测试版 · 控制台程序";
-            if (key == "gimzzy") return "Gimzzy 包 · F9/F10 · 菜单";
-            if (key == "foxhound") return "Foxhound 启动器 · F1 设置";
-            if (key == "oceandrive") return "OceanDrive · F1 设置";
-            if (key == "vertex") return "Vertex · F1 菜单 / F2/F9 HUD";
-            if (key == "revictory") return "单文件兼容层 · 直接启动";
-            return "兼容层 · 扫描目录";
-        }
-
         private static string Tag(string key)
         {
             if (key == "larp" || key == "larp-amd" || key == "larp-linux") return "上游原版";
@@ -3096,13 +3111,33 @@ namespace GTA6Launcher
                 {
                     string line = lines[j].Trim().TrimStart('\uFEFF');
                     if (line.Length == 0) continue;
-                    if (Regex.IsMatch(line, @"^[=\-_*#~]{3,}$")) continue;
                     if (line.StartsWith("```")) continue;
+                    if (!LooksLikeProjectTitle(lines, j)) break;
                     string cleaned = CleanProjectName(line.TrimStart('#').Trim());
                     if (cleaned.Length >= 2) return cleaned;
+                    break;
                 }
             }
             return "";
+        }
+
+        private static bool LooksLikeProjectTitle(string[] lines, int index)
+        {
+            string line = lines[index].Trim().TrimStart('\uFEFF');
+            if (line.Length == 0) return false;
+            if (line.StartsWith("#")) return true;
+            if (index + 1 < lines.Length)
+            {
+                string next = lines[index + 1].Trim();
+                if (next.Length >= 3 && Regex.IsMatch(next, @"^[=\-_*#~]{3,}$")) return true;
+            }
+            if (line.Length > 80) return false;
+            if (Regex.IsMatch(line, @"[,，;；]")) return false;
+            if (line.EndsWith(".") || line.EndsWith("。")) return false;
+            if (Regex.IsMatch(line, @"^\d+[\.\)]\s")) return false;
+            if (Regex.IsMatch(line, @"(?i)\.(cmd|bat|exe|ini|dll|zip|7z|txt|md)\b")) return false;
+            if (line.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).Length > 8) return false;
+            return true;
         }
 
         private static string ProjectNameFromExe(string dir)
