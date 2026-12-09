@@ -250,7 +250,7 @@
   }
   .icon-btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.025)),rgba(9,9,15,var(--surface-alpha));border-color:var(--line-strong)}
   .launcher-grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
-  .build-list{display:grid;gap:8px;max-height:640px;overflow:auto;padding-right:3px}
+  .build-list{display:grid;gap:8px;max-height:640px;overflow:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;padding-right:3px}
   .build-row{
     position:relative;width:100%;display:flex;align-items:center;gap:11px;
     padding:10px 12px;border-radius:13px;border:1px solid rgba(255,255,255,.065);
@@ -421,8 +421,8 @@
   .dropdown-option.selected{background:rgba(65,230,255,.10);color:#bff5ff}
   .dropdown-option.selected::after{content:"✓";margin-left:auto;color:var(--cyan);font-size:10px}
   .dropdown-trigger{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    height:24px;padding:0 22px 0 8px;border-radius:5px;border:1px solid rgba(255,255,255,.12);
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;
+    height:24px;padding:0 8px;border-radius:5px;border:1px solid rgba(255,255,255,.12);
     background:rgba(255,255,255,.055);color:var(--ink);font:inherit;font-size:10px;cursor:pointer;
   }
   .dropdown-trigger:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22)}
@@ -464,6 +464,7 @@
   .tool-list-scroll{
     max-height:min(460px, 70vh);
     overflow-y:auto;
+    overscroll-behavior:contain;
     padding-right:4px;
     scrollbar-width:thin;
     scrollbar-color:rgba(255,255,255,.22) transparent;
@@ -558,6 +559,15 @@
   .setting-copy{min-width:0}
   .setting-copy strong{display:block;font-size:10.5px;font-weight:500}
   .setting-copy small{display:block;font-size:9px;line-height:1.45;color:var(--dim);margin-top:3px}
+  .follow-state{
+    display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;
+    height:24px;padding:0 8px;border-radius:5px;border:1px solid transparent;
+    background:transparent;
+    font-size:10px;font-weight:500;color:var(--green);white-space:nowrap;
+  }
+  .follow-state strong{font-weight:500;color:var(--green)}
+  .follow-state.off{color:var(--muted)}
+  .follow-state.off strong{color:var(--muted)}
   .switch{
     position:relative;flex:0 0 36px;width:36px;height:21px;border-radius:999px;
     border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.075);cursor:pointer;
@@ -1082,7 +1092,7 @@
             <div>
               <div class="eyebrow">Settings</div>
               <h1>设置</h1>
-              <p>默认窗口、启动背景、更新通知都在这里；设置会随窗口尺寸一起保存。</p>
+              <p>窗口尺寸、启动背景、更新通知都在这里；设置会随窗口尺寸一起保存。</p>
             </div>
           </div>
           <div class="settings-grid">
@@ -1093,8 +1103,8 @@
                 <button class="switch on" id="hideConsoleSwitch" type="button" aria-pressed="true" aria-label="隐藏 CMD 窗口"></button>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>启动后最小化到托盘</strong><small>开启收进托盘，关闭收进任务栏，不抢焦点</small></div>
-                <button class="switch" id="minimizeAfterLaunch" data-toggle aria-pressed="false" aria-label="启动后最小化到托盘"></button>
+                <div class="setting-copy"><strong>启动游戏后最小化到托盘</strong><small>启动游戏后：开启收进托盘，关闭收进任务栏，不抢焦点</small></div>
+                <button class="switch" id="minimizeAfterLaunch" data-toggle aria-pressed="false" aria-label="启动游戏后最小化到托盘"></button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>关闭时最小化到托盘</strong><small>点关闭不退出，继续后台监控更新</small></div>
@@ -1122,8 +1132,8 @@
                 </div>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>退出后尺寸</strong><small>按上次退出时的窗口大小还原</small></div>
-                <button class="switch on" id="restoreSizeSwitch" type="button" aria-pressed="true" aria-label="退出后尺寸"></button>
+                <div class="setting-copy"><strong>退出后窗口尺寸</strong><small>按上次退出时的窗口大小还原</small></div>
+                <button class="switch" id="restoreSizeSwitch" type="button" aria-pressed="false" aria-label="退出后窗口尺寸"></button>
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>启动背景</strong><small>选一张本地图片作为启动器背景</small></div>
@@ -1174,22 +1184,9 @@
               </div>
               <div class="setting-row">
                 <div class="setting-copy"><strong>仓库监控</strong><small>扫描本地仓库，发现比已装版本更高的包</small></div>
-                <div class="dropdown" id="repoIntervalDropdown" data-value="30">
-                  <button class="dropdown-trigger" id="repoIntervalTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
-                    <span id="repoIntervalLabel">30 秒</span>
-                    <i class="dropdown-caret" aria-hidden="true"></i>
-                  </button>
-                  <div class="dropdown-menu" id="repoIntervalMenu" role="listbox" aria-label="仓库监控频率">
-                    <button class="dropdown-option" type="button" data-value="0" role="option">实时</button>
-                    <button class="dropdown-option selected" type="button" data-value="30" role="option">30 秒</button>
-                    <button class="dropdown-option" type="button" data-value="60" role="option">1 分钟</button>
-                    <button class="dropdown-option" type="button" data-value="180" role="option">3 分钟</button>
-                    <button class="dropdown-option" type="button" data-value="300" role="option">5 分钟</button>
-                    <button class="dropdown-option" type="button" data-value="600" role="option">10 分钟</button>
-                    <button class="dropdown-option" type="button" data-value="900" role="option">15 分钟</button>
-                    <button class="dropdown-option" type="button" data-value="1800" role="option">30 分钟</button>
-                    <button class="dropdown-option" type="button" data-value="-1" role="option">关闭</button>
-                  </div>
+                <div class="follow-state" id="repoFollowState">
+                  <span class="dot ready" id="repoFollowDot"></span>
+                  <strong id="repoFollowStatus">30 秒</strong>
                 </div>
               </div>
             </div>
@@ -1209,7 +1206,7 @@
                 <button class="path-pill" id="repoPath" data-pick="repo" type="button" title="本地仓库目录">未选择</button>
               </div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>版本号显示</strong><small>开启时显示版本号</small></div>
+                <div class="setting-copy"><strong>版本号显示</strong><small>只影响卡片显示；后台仍扫描实际版本并比对更新</small></div>
                 <button class="switch on" id="showVersionSwitch" type="button" aria-pressed="true" aria-label="版本号显示"></button>
               </div>
             </div>
@@ -1227,7 +1224,7 @@
         <span class="selection" id="footerSelection">—</span>
       </button>
       <div class="bottom-meta">
-        <span id="footerSize">默认窗口 61% × 65%</span><span>·</span>
+        <span id="footerSize">窗口 61% × 65%</span><span>·</span>
         <span class="sample-text">启动器已连接</span>
       </div>
     </footer>
@@ -1337,6 +1334,12 @@
       desc:'给支持的兼容层生成一个单独的 HDR10 启动入口，原来的启动方式仍然可用。CNF-Larp v2.0 的程序不带 HDR 开关，灰色不可开；Darner 也不支持。',
       kind:'toggle',
       compat:['larp','larpcity','gimzzy','delusion','nerr']
+    },
+    menyoo: {
+      name:'Menyoo DX12 修改器', badge:'MOO', accent:'#ff9f6b',
+      sub:'v3.4.2 · F7 开关 · DX12 叠加层',
+      desc:'装一次 dxgi.dll 和 menyooStuff，之后每次启动游戏自动加载；F7 打开菜单，不是在游戏外每回手动注入的 EXE。',
+      compat:['larpcity','gimzzy','darner']
     }
   };
 
@@ -1526,13 +1529,13 @@
     const launch = hasSeriesXs(b) ? 'seriaes X / seriaes S' : L('直接启动', 'Launch directly');
     return [project, hotkeys, launch].filter(Boolean).join(' · ');
   }
-  function buildTitle(b){ return b ? (b.folder || b.displayName || b.family || '—') : '—'; }
+  function buildTitle(b){ return b ? (b.title || b.folder || b.displayName || b.family || '—') : '—'; }
   function folderHasVersion(b){
     const f = String(b && b.folder || '').toLowerCase();
     const v = String(b && b.version || '').toLowerCase();
     return !!v && v !== '—' && f.indexOf(v) >= 0;
   }
-  function exactVersion(b){ return b ? (b.exactVersion || b.build || b.version || '—') : '—'; }
+  function exactVersion(b){ return b ? (b.exactVersion || b.build || b.version || '') : ''; }
   function entryFileLabel(entry){
     const raw = entry && entry.file ? String(entry.file) : '';
     const base = raw.split(/[\\/]/).pop() || '';
@@ -1579,10 +1582,27 @@
     if (updateDot) updateDot.className = 'dot ' + (updates.length ? (state.redDot ? 'test' : 'off') : 'ready');
   }
 
+  const intervalLabelsZh = {
+    '0':'实时', '30':'30 秒', '60':'1 分钟', '180':'3 分钟', '300':'5 分钟',
+    '600':'10 分钟', '900':'15 分钟', '1800':'30 分钟', '-1':'关闭'
+  };
+  const intervalLabelsEn = {
+    '0':'Live', '30':'30 sec', '60':'1 min', '180':'3 min', '300':'5 min',
+    '600':'10 min', '900':'15 min', '1800':'30 min', '-1':'Closed'
+  };
+
+  function intervalStatusText(value){
+    const key = String(value);
+    if (key === '-1') return L('已关闭', 'Closed');
+    if (key === '0') return L('实时', 'Live');
+    return isEn() ? (intervalLabelsEn[key] || '30 sec') : (intervalLabelsZh[key] || '30 秒');
+  }
+
   function renderMonitorStatus(){
     const interval = Number(state.interval);
     const off = interval < 0;
     const realtime = interval === 0;
+    const statusText = intervalStatusText(interval);
     const pill = $('#monitorPill');
     if (pill) {
       pill.classList.toggle('off', off);
@@ -1590,25 +1610,29 @@
     }
     const ms = $('#monitorStatus');
     if (ms) {
-      ms.textContent = off ? L('已关闭', 'Closed') : (realtime ? L('实时', 'Live') : L('运行中', 'Running'));
+      ms.textContent = statusText;
       ms.classList.toggle('off', off);
     }
     const md = $('#monitorDot');
     if (md) md.classList.toggle('off', off);
 
-    const rInterval = Number(state.repoInterval);
-    const rOff = rInterval < 0;
-    const rLive = rInterval === 0;
     const hasRepo = !!state.repoRoot;
+    const repoOff = off || !hasRepo;
     const rs = $('#repoMonitorStatus');
     if (rs) {
-      rs.textContent = !hasRepo
-        ? L('未设置仓库', 'No repo')
-        : (rOff ? L('已关闭', 'Closed') : (rLive ? L('实时', 'Live') : L('运行中', 'Running')));
-      rs.classList.toggle('off', rOff || !hasRepo);
+      rs.textContent = !hasRepo ? L('未设置仓库', 'No repo') : statusText;
+      rs.classList.toggle('off', repoOff);
     }
     const rd = $('#repoMonitorDot');
-    if (rd) rd.className = 'dot ' + ((rOff || !hasRepo) ? 'off' : 'ready');
+    if (rd) rd.className = 'dot ' + (repoOff ? 'off' : 'ready');
+
+    // 设置里的仓库监控不再单独选择频率，只跟随上面的后台监控。
+    const fs = $('#repoFollowState');
+    if (fs) fs.classList.toggle('off', repoOff);
+    const fst = $('#repoFollowStatus');
+    if (fst) fst.textContent = !hasRepo ? L('未设置仓库', 'No repo') : statusText;
+    const fd = $('#repoFollowDot');
+    if (fd) fd.className = 'dot ' + (repoOff ? 'off' : 'ready');
   }
 
   function hostPost(msg){
@@ -1636,13 +1660,29 @@
     ensureDynamicTranslations();
   };
 
-  window.setWindowSize = function(w, h){
+  window.setWindowSize = function(w, h, defaultW, defaultH){
     const wi = $('#winW');
     const hi = $('#winH');
-    if (wi) wi.value = w;
-    if (hi) hi.value = h;
+    if (wi && defaultW != null) wi.value = defaultW;
+    if (hi && defaultH != null) hi.value = defaultH;
     const fs = $('#footerSize');
-    if (fs) fs.textContent = `默认窗口 ${w}% × ${h}%`;
+    if (fs) fs.textContent = `窗口 ${w}% × ${h}%`;
+  };
+
+  window.setWindowState = function(maximized){
+    state.maximized = !!maximized;
+    const btn = $('#winMax');
+    if (!btn) return;
+    const label = maximized ? L('恢复', 'Restore') : L('最大化', 'Maximize');
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-pressed', maximized ? 'true' : 'false');
+    const svg = btn.querySelector('svg');
+    if (svg) {
+      svg.innerHTML = maximized
+        ? '<rect x="4.5" y="8.5" width="11" height="11" rx="1"/><path d="M8 8.5V5.5h11v11h-3"/>'
+        : '<rect x="5.5" y="5.5" width="13" height="13" rx="1"/>';
+    }
   };
 
   function paintSwitch(id, on){
@@ -1714,11 +1754,6 @@
     if (data.toast && data.message && state.desktopNotice) showToast(data.message);
   };
 
-  const intervalLabels = {
-    '0':'实时', '30':'30 秒', '60':'1 分钟', '180':'3 分钟', '300':'5 分钟',
-    '600':'10 分钟', '900':'15 分钟', '1800':'30 分钟', '-1':'关闭'
-  };
-
   function closeDropdowns(){
     $$('.dropdown.open, .entry-picker.open').forEach(el => {
       el.classList.remove('open');
@@ -1733,21 +1768,8 @@
     const dropdown = $('#intervalDropdown');
     const label = $('#intervalLabel');
     if (dropdown) dropdown.dataset.value = key;
-    if (label) label.textContent = intervalLabels[key] || '30 秒';
+    if (label) label.textContent = intervalStatusText(key);
     $$('#intervalMenu .dropdown-option').forEach(opt => {
-      opt.classList.toggle('selected', opt.dataset.value === key);
-    });
-    renderMonitorStatus();
-  }
-
-  function setRepoIntervalValue(value){
-    const key = String(value);
-    state.repoInterval = Number(key);
-    const dropdown = $('#repoIntervalDropdown');
-    const label = $('#repoIntervalLabel');
-    if (dropdown) dropdown.dataset.value = key;
-    if (label) label.textContent = intervalLabels[key] || '30 秒';
-    $$('#repoIntervalMenu .dropdown-option').forEach(opt => {
       opt.classList.toggle('selected', opt.dataset.value === key);
     });
     renderMonitorStatus();
@@ -1792,7 +1814,7 @@
     if (addrPath) addrPath.textContent = layers || '';
     if (addr) addr.title = layers || '';
     if (interval !== undefined && interval !== null) setIntervalValue(interval);
-    if (repoInterval !== undefined && repoInterval !== null) setRepoIntervalValue(repoInterval);
+    if (repoInterval !== undefined && repoInterval !== null) state.repoInterval = Number(repoInterval);
     if (lang === 'zh' || lang === 'en') setLanguage(lang, false);
     updateLayerHint();
     renderMonitorStatus();
@@ -1809,7 +1831,8 @@
         window.setLayers(data.list || []);
         if (state.view === 'tools') renderToolsView();
       }
-      if (data.cmd === 'windowSize') window.setWindowSize(data.w, data.h);
+      if (data.cmd === 'windowSize') window.setWindowSize(data.w, data.h, data.defaultW, data.defaultH);
+      if (data.cmd === 'windowState') window.setWindowState(!!data.maximized);
       if (data.cmd === 'settings') window.applySettings(data);
       if (data.cmd === 'background') handleBackgroundMessage(data);
       if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval, data.lang, data.repo, data.repoInterval);
@@ -1839,6 +1862,7 @@
       swap: /人物替换|protagonist|swap/i,
       vcpd: /vcpd|警务|mdt/i,
       dlc: /dlc|解锁/i,
+      menyoo: /menyoo/i,
       hdr: /hdr/i
     }[id];
     return match ? (items.find(t => match.test(String(t.name || ''))) || null) : null;
@@ -1850,6 +1874,7 @@
     if (n.includes('worldsmith')) return 'worldsmith';
     if (n.includes('dlc') || n.includes('解锁')) return 'dlc';
     if (n.includes('l&d') || n.includes('l＆d') || n.includes('人物替换') || n.includes('protagonist') || n.includes('swap')) return 'swap';
+    if (n.includes('menyoo')) return 'menyoo';
     if (n.includes('hdr')) return 'hdr';
     if (n.includes('修改器')) return 'worldsmith';
     return '';
@@ -1963,6 +1988,7 @@
       const tc = $('#toolsCurrent');
       if (tc) tc.innerHTML = `${escHtml(L('当前：', 'Current: '))}<strong>—</strong>`;
       if (state.view === 'tools') renderToolsView();
+      syncBuildListHeight();
       return;
     }
     const selectedEntry = getEntry(b);
@@ -1975,9 +2001,9 @@
     const statusClass = b.statusKey === 'ready' ? '' : b.statusKey;
     const hotkeyMarkup = b.hotkeys.length
       ? `<div class="hotkey-row"><span class="hotkey-label">${escHtml(L('游戏内热键', 'In-game hotkeys'))}</span>${b.hotkeys.map(h => `<span class="keycap"><kbd>${h.key}</kbd><span>${escHtml(tr(h.label))}</span></span>`).join('')}</div>`
-      : `<div class="hotkey-row muted">${escHtml(b.id === 'original' ? L('接入后标注热键', 'Hotkeys will be listed after integration') : L('热键以包内说明为准', 'See the package notes for hotkeys'))}</div>`;
+      : `<div class="hotkey-row muted">${escHtml(b.id === 'original' ? L('接入后标注热键', 'Hotkeys will be listed after integration') : L('已知项目用内置热键表，未识别项目才读包内说明', 'Known projects use the built-in hotkey table; unrecognized projects read the package notes'))}</div>`;
 
-    const headerVersion = folderHasVersion(b) ? tr(b.tag) : `${b.version} · ${tr(b.tag)}`;
+    const headerVersion = !b.version ? tr(b.tag) : (folderHasVersion(b) ? tr(b.tag) : `${b.version} · ${tr(b.tag)}`);
     panel.innerHTML = `
       <div class="detail-head">
         <div class="detail-top-line">
@@ -2081,6 +2107,7 @@
     $('#footerSelection').textContent = buildTitle(b);
     $('#toolsCurrent').innerHTML = `${escHtml(L('当前：', 'Current: '))}<strong>${escHtml(buildTitle(b))}</strong>`;
     if (state.view === 'tools') renderToolsView();
+    syncBuildListHeight();
   }
 
   function selectBuild(id){
@@ -2255,6 +2282,36 @@
     if (content) content.scrollTop = 0;
     if (view === 'tools') renderToolsView();
     if (view === 'versions') renderVersions();
+    if (view === 'launcher') syncBuildListHeight();
+  }
+
+  // 只固定左边的兼容层列表：高度取右边“当前选择”框的自然高度。
+  // 右边框本身保持原样，内容多就让整个页面照常滚动，不锁它的高度。
+  function syncBuildListHeight(){
+    const list = $('#buildList');
+    const detail = $('#detailPanel');
+    if (!list || !detail) return;
+    if (window.innerWidth <= 980 || !detail.offsetHeight) {
+      list.style.removeProperty('height');
+      list.style.removeProperty('max-height');
+      return;
+    }
+    const h = Math.round(detail.getBoundingClientRect().height);
+    if (h <= 0) return;
+    list.style.height = h + 'px';
+    list.style.maxHeight = h + 'px';
+  }
+
+  let detailResizeObserver = null;
+  function watchBuildListHeight(){
+    const detail = $('#detailPanel');
+    if (!detail) return;
+    if (window.ResizeObserver) {
+      detailResizeObserver = new ResizeObserver(syncBuildListHeight);
+      detailResizeObserver.observe(detail);
+    }
+    window.addEventListener('resize', syncBuildListHeight);
+    syncBuildListHeight();
   }
 
   let toastTimer = null;
@@ -2337,8 +2394,8 @@
   bindSettingsSwitch('closeToTraySwitch', 'closeToTray', 'closeToTray', '关闭时最小化到托盘', 'Minimize to tray on close');
   bindSettingsSwitch('desktopNoticeSwitch', 'desktopNotice', 'desktopNotice', '桌面更新提醒', 'Desktop update notice');
   bindSettingsSwitch('redDotSwitch', 'redDot', 'redDot', '启动器红点', 'Launcher red dot');
-  bindSettingsSwitch('restoreSizeSwitch', 'restoreSize', 'restoreSize', '退出后尺寸', 'Size after exit');
-  bindSettingsSwitch('minimizeAfterLaunch', 'minimizeAfterLaunch', 'minimizeAfterLaunch', '启动后最小化到托盘', 'Minimize to tray after launch');
+  bindSettingsSwitch('restoreSizeSwitch', 'restoreSize', 'restoreSize', '退出后窗口尺寸', 'Window size after exit');
+  bindSettingsSwitch('minimizeAfterLaunch', 'minimizeAfterLaunch', 'minimizeAfterLaunch', '启动游戏后最小化到托盘', 'Minimize to tray after game launch');
 
   // 无边框窗口拖动与窗口按钮
   const topbarEl = document.querySelector('.topbar');
@@ -2387,25 +2444,6 @@
     closeDropdowns();
     if (!hostPost({cmd:'setInterval', seconds:seconds})) {
       showToast(L('请从 GTA6 启动器里调整检查频率。', 'Adjust the update check frequency from the GTA6 Launcher.'));
-    }
-  });
-  $('#repoIntervalTrigger')?.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const dropdown = $('#repoIntervalDropdown');
-    if (!dropdown) return;
-    const open = !dropdown.classList.contains('open');
-    closeDropdowns();
-    dropdown.classList.toggle('open', open);
-    event.currentTarget.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
-  $('#repoIntervalMenu')?.addEventListener('click', (event) => {
-    const option = event.target.closest('.dropdown-option');
-    if (!option) return;
-    const seconds = parseInt(option.dataset.value, 10);
-    setRepoIntervalValue(option.dataset.value);
-    closeDropdowns();
-    if (!hostPost({cmd:'setRepoInterval', seconds:seconds})) {
-      showToast(L('请从 GTA6 启动器里调整仓库监控频率。', 'Adjust the repo monitor frequency from the GTA6 Launcher.'));
     }
   });
   document.addEventListener('click', (event) => {
@@ -2537,15 +2575,15 @@
     "启动器只代开，不自动注入": "Launcher opens only, no auto-injection",
     "工具说明：": "Tool notes:",
     "这里显示工具目录里实际扫描到的内容。01-启动器可安装 显示在上面，02-必须手动打开 和 03-外部工具 显示在下面；手动类只负责打开，不自动注入、不碰游戏本体。": "This page shows what was actually found in the tools folder. 01-installable tools appear above; 02-manual and 03-external tools below. Manual tools are opened only — no injection, no changes to the game files.",
-    "文件夹名看版本号，详情看精确 build。": "The folder name gives the version; details show the exact build.",
+    "版本号按包内版本文件、exe 元数据、exe 文件名、项目名的顺序就近读取；都没有就不显示。": "The version is read nearest-first from package version files, exe metadata, the exe name, then the project name; if none exists, no version is shown.",
     "命名规则：": "Naming rules:",
-    "有语义版本的只写版本号（如 v2.0、v1.4.0）；只有 build 号的上游保留官方编号（如 2026.12.6.5、v2026.12.05.01-test）。启动器会用精确 build 判断是否更新。": "Builds with a semantic version show only the version (v2.0, v1.4.0); upstream builds with only a build number keep the official ID (2026.12.6.5, v2026.12.05.01-test). The launcher compares exact builds to decide on updates.",
-    "默认窗口、启动背景、更新通知都在这里；设置会随窗口尺寸一起保存。": "Default window, launch background and update notices live here; settings are saved together with the window size.",
+    "有语义版本的只写版本号（如 v2.0、v1.4.0）；只有 build 号的上游保留官方编号（如 2026.12.6.5、v2026.12.05.01-test）。显示和更新比较都用包内实际版本。": "Builds with a semantic version show only the version (v2.0, v1.4.0); upstream builds with only a build number keep the official ID (2026.12.6.5, v2026.12.05.01-test). Display and update checks both use the package's actual version.",
+    "窗口尺寸、启动背景、更新通知都在这里；设置会随窗口尺寸一起保存。": "Window size, launch background and update notices live here; settings are saved together with the window size.",
     "启动行为": "Startup behavior",
     "隐藏 CMD / PowerShell 窗口": "Hide CMD / PowerShell windows",
     "只保留启动器和游戏窗口，日志写文件": "Keep only the launcher and game windows; logs go to a file",
-    "启动后最小化到托盘": "Minimize to tray after launch",
-    "开启收进托盘，关闭收进任务栏，不抢焦点": "On: tuck into the tray. Off: minimize to the taskbar without stealing focus.",
+    "启动游戏后最小化到托盘": "Minimize to tray after game launch",
+    "启动游戏后：开启收进托盘，关闭收进任务栏，不抢焦点": "After launching the game: on tucks into the tray; off minimizes to the taskbar without stealing focus.",
     "关闭时最小化到托盘": "Minimize to tray on close",
     "点关闭不退出，继续后台监控更新": "Close keeps it running in the background for update monitoring",
     "界面语言": "Interface language",
@@ -2553,9 +2591,9 @@
     "窗口与外观": "Window & appearance",
     "默认窗口尺寸": "Default window size",
     "屏幕宽 × 高百分比，居中显示": "Screen width × height percentage; centered",
-    "应用": "Apply",
-    "退出后尺寸": "Size after exit",
+    "退出后窗口尺寸": "Window size after exit",
     "按上次退出时的窗口大小还原": "Restore the window size from the last exit",
+    "应用": "Apply",
     "已开启": "On",
     "可开启": "Available",
     "无热键": "No hotkey",
@@ -2668,7 +2706,7 @@
     "F8 / F4 · GTA6 单机修改器（原版 / CNF 注入）": "F8 / F4 · GTA6 single-player trainer (original / CNF injection)",
     "无热键 · 通用版 · 同源启动器": "No hotkey · universal · same-source launcher",
     "无热键 · HDR10 独立开关": "No hotkey · HDR10 toggle",
-    "开启时显示版本号": "Show version numbers when enabled",
+    "只影响卡片显示；后台仍扫描实际版本并比对更新": "Display only; the background scan still reads the actual version and checks for updates",
     "一键卸载补丁": "One-click uninstall patch",
     "关闭HDR": "Turn HDR off",
     "把 GTA6 的 Lucia / Jason 替换成 Vicki、Raul 等支线角色，保留脸、身体和服装。": "Replaces GTA6's Lucia / Jason with side characters such as Vicki and Raul, keeping faces, bodies and outfits.",
@@ -2719,7 +2757,7 @@
   var I18N_RULES = [
     [/^有\s*(\d+)\s*个新版$/, "$1 updates available"],
     [/^(\d+)\s*个构建已同步$/, "$1 builds synced"],
-    [/^默认窗口\s*(\d+)%\s*×\s*(\d+)%$/, "Default window $1% × $2%"],
+    [/^窗口\s*(\d+)%\s*×\s*(\d+)%$/, "Window $1% × $2%"],
     [/^当前：\s*(.+)$/, "Current: $1"],
     [/^(\d+)\s*项可用$/, "$1 available"],
     [/^新版\s*(.+)$/, "New $1"],
@@ -2774,7 +2812,7 @@
     "窗口高度百分比": "Window height percentage",
     "打开版本目录": "Open build folder",
     "隐藏 CMD 窗口": "Hide CMD window",
-    "启动后最小化": "Minimize after launch",
+    "启动游戏后最小化": "Minimize after game launch",
     "关闭时最小化到托盘": "Minimize to tray on close",
     "桌面更新提醒": "Desktop update notice",
     "启动器红点": "Launcher red dot"
@@ -2906,6 +2944,7 @@
     if (searchBox) searchBox.placeholder = i18nLang === "en" ? "Search builds / versions" : "搜索构建 / 版本";
     i18nPaintSwitch();
     ensureDynamicTranslations();
+    if (typeof window.setWindowState === 'function') window.setWindowState(!!state.maximized);
   }
 
   $$(".lang-switch button").forEach(function (button) {
@@ -2971,7 +3010,8 @@
     minimizeAfterLaunchSwitch.setAttribute('aria-pressed', state.minimizeAfterLaunch ? 'true' : 'false');
   }
 
-  // 滚动优先级：大窗永远先滚；大窗到底/到顶后，剩下的滚动才交给鼠标所在的小窗。
+  // 滚动优先级：鼠标在哪个滚动区，就先滚哪个。
+  // 鼠标在兼容层列表或工具与补丁列表里时，滚轮只滚这个小栏；鼠标在别处才滚主页。
   function installWheelPriority(){
     const mainScroller = () => document.querySelector('.content');
     const wheelStep = (event, scroller) => {
@@ -2982,13 +3022,6 @@
       return event.deltaY;
     };
     const hasScrollbar = (el) => !!el && el.scrollHeight > el.clientHeight + 1;
-    const atEdge = (el, delta) => {
-      if (!hasScrollbar(el)) return true;
-      const max = el.scrollHeight - el.clientHeight;
-      if (delta > 0) return el.scrollTop >= max - 1;
-      if (delta < 0) return el.scrollTop <= 1;
-      return true;
-    };
     document.addEventListener('wheel', (event) => {
       if (event.defaultPrevented || event.ctrlKey) return;
       const delta = event.deltaY;
@@ -2996,25 +3029,23 @@
       const main = mainScroller();
       const target = event.target;
       const nested = target && target.closest
-        ? target.closest('.tool-list-scroll, .build-list, .detail-panel')
+        ? target.closest('.tool-list-scroll, .build-list')
         : null;
 
-      // 第一步永远是主页：主页还能动，就只动主页。
-      if (hasScrollbar(main) && !atEdge(main, delta)) {
-        event.preventDefault();
-        main.scrollTop += wheelStep(event, main);
-        return;
-      }
-
-      // 主页已经到底/到顶，才把剩下的滚动交给鼠标所在的小栏。
+      // 鼠标放在小栏上：只要小栏自己有滚动条，就只滚小栏，不带动主页。
       if (hasScrollbar(nested)) {
         event.preventDefault();
+        event.stopPropagation();
         nested.scrollTop += wheelStep(event, nested);
         return;
       }
 
-      // 主页没有滚动条，或已经到头且鼠标不在小栏上，就不让滚动落到别处。
-      if (hasScrollbar(main)) event.preventDefault();
+      // 鼠标不在小栏上，或小栏没有滚动条：滚主页。
+      if (hasScrollbar(main)) {
+        event.preventDefault();
+        event.stopPropagation();
+        main.scrollTop += wheelStep(event, main);
+      }
     }, { passive:false });
   }
 
@@ -3022,6 +3053,7 @@
   installWheelPriority();
   renderBuildList();
   renderDetail();
+  watchBuildListHeight();
   renderVersions();
   renderToolsView();
   ensureDynamicTranslations();

@@ -1,10 +1,10 @@
 # Launcher
 
-Game launcher V1.7 for Windows.
+Game launcher V1.8 for Windows.
 
 ## Download
 
-Download `launcher-v1.7.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.8.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
@@ -20,17 +20,24 @@ The package contains:
 - Setup commands launched from either notice always open a visible console, even when CMD hiding is enabled; hiding still applies only to normal game launch commands.
 - Detects standalone `.exe` launchers placed in the build root, reads their product name and version, and supports replacing them during updates; the old executable goes to the Recycle Bin.
 - Searches every matching project folder for updates, selects the highest version, and prefers the correct package type.
+- Update checks compare against the installed build's actual version, not the folder name. Stable packages are preferred; if only an RC package is newer, it is offered as a test update (`测试`) instead of being hidden. For known projects, package versions are read from filenames without opening large ZIPs, so startup scans stay fast.
 - Recognizes single-number build versions such as `V4` as updates, not only dotted versions like `1.2.5`.
 - AMD detection works per launch entry and package: filenames, executable metadata, script contents, and README/BUILD/build-info files are checked; mixed packages are not branded AMD at build level, and AMD entries are marked individually.
 - "Minimize to tray after launch" is off by default: after the game starts the launcher minimizes to the taskbar. Turn it on to hide to the tray without stealing focus.
 - LARP NVIDIA, AMD and Linux packages share one badge and color; version labels show AMD or Linux.
 - Local repository path is configurable in Settings; a separate repository monitor scans it with its own interval.
-- Check now only reports newer packages; Update overlays the package into the current build folder, keeps `options.ini`, `game-dir.txt`, `bindings.ini` and data/cache, then renames the folder.
+- Check now only reports newer packages; Update overlays the package into the current build folder, keeps `options.ini`, `game-dir.txt`, `bindings.ini` and data/cache. It never rebuilds the name as `project-version`: on an upgrade, only the digits of an existing same-format version token are raised; on a downgrade or equal version, the folder name stays exactly as the user named it.
 - Before installing a compatibility-layer update, the launcher runs a preflight check for directory locks, write access, package integrity and free space. If the folder is held by a game, configure script, `cmd`/PowerShell or another process, the update stops before overwriting any file.
 - Packages extracted with a nested `Larp\` directory are detected.
 - Older build folders are moved to the Recycle Bin, never deleted permanently.
+- Build versions are read nearest-first: package version files (`version.txt` / `版本.txt` / `BUILD.txt`), the compatibility-layer exe metadata, the exe filename, then the project/folder name. If no version is found, no version is shown. Update checks use the same installed version.
 - Build subtitles show the project name, only the F-key hotkeys, and the launch mode (`seriaes X / seriaes S` or direct launch); project names are not machine-translated and fallback names omit version numbers.
-- Build titles use the raw folder or file name, including its version, while subtitles keep the cleaned project name and F-key/launch details.
+- Build titles keep the raw folder or file name as a label. A folder-name version token is only raised when the actual package version is higher (an upgrade) and the token format matches; downgrades, equal versions, different formats or names without a version token are left exactly untouched. Subtitles keep the cleaned project name and F-key/launch details.
+- DropItLikeItsHot (`larp-dilih`) builds are recognized as their own branch and are never matched against the LarpCity release line.
+- Older or duplicate builds in the same update line stay visible in the build list. Only the highest version in that line is checked for updates, so older builds no longer show a false new-version badge.
+- Menyoo DX12 is recognized as an installable tool and has its own `MOO` card. Tools placed in the `01-...` install folder are treated as installable even when their name is not in the built-in list.
+- Mouse-wheel scrolling follows the list under the pointer: the build list and the Tools & Patches list scroll independently, and the page scrolls when the pointer is outside those lists. The build list keeps a stable height and scrolls when more builds are added.
+- The maximize button changes to a restore icon while the window is maximized, and changes back when restored.
 
 ## Source
 

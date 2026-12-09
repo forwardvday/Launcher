@@ -138,13 +138,48 @@ namespace GTA6Launcher
 
     internal static class Program
     {
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        private static System.Threading.Mutex singleInstanceMutex;
+
         [STAThread]
         private static void Main()
         {
+            bool created;
+            singleInstanceMutex = new System.Threading.Mutex(
+                true, "Local\\GTA6Launcher.SingleInstance", out created);
+            if (!created)
+            {
+                ActivateExistingLauncher();
+                return;
+            }
+
             Boot.Init();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new LauncherForm());
+            GC.KeepAlive(singleInstanceMutex);
+        }
+
+        private static void ActivateExistingLauncher()
+        {
+            try
+            {
+                IntPtr hwnd = FindWindow(null, "GTA6 启动器");
+                if (hwnd != IntPtr.Zero)
+                {
+                    ShowWindow(hwnd, 9); // SW_RESTORE
+                    SetForegroundWindow(hwnd);
+                }
+            }
+            catch { }
         }
     }
 
@@ -154,7 +189,9 @@ namespace GTA6Launcher
         private string victoryRoot;
         private string toolsRoot;
         private readonly string windowFile;
+        private readonly string windowBackupFile;
         private readonly string sizeFile;
+        private readonly string sizeBackupFile;
         private readonly string dirsFile;
         private readonly string intervalFile;
         private readonly string repoFile;
@@ -164,14 +201,18 @@ namespace GTA6Launcher
         private readonly string backgroundFile;
         private readonly string backgroundRoot;
         private string repoRoot;
-        private int pctW = 61;
-        private int pctH = 65;
+        private const int BuiltinWindowPctW = 61;
+        private const int BuiltinWindowPctH = 65;
+        private int pctW = BuiltinWindowPctW;
+        private int pctH = BuiltinWindowPctH;
+        private int userPctW = BuiltinWindowPctW;
+        private int userPctH = BuiltinWindowPctH;
         private int intervalSeconds = 30;
         private int repoIntervalSeconds = 30;
-        private string uiLang = "zh";
+        private string uiLang = "en";
         private const double DefaultBackgroundLuma = 0.10;
         private bool closeToTray = true;
-        private bool restoreSize = true;
+        private bool restoreSize = false;
         private bool hideConsole = false;
         private bool desktopNotice = true;
         private bool showVersion = true;
@@ -185,7 +226,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.7";
+        private const string LauncherVersion = "1.8";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
@@ -198,17 +239,36 @@ namespace GTA6Launcher
         private FormWindowState trayRestoreState = FormWindowState.Normal;
         private WebView2 web;
         private bool webReady;
+        private bool lastMaximized;
         private string lastUpdateSignature = "";
         private System.Windows.Forms.Timer updateTimer;
         private System.Windows.Forms.Timer repoUpdateTimer;
+        private System.Windows.Forms.Timer launchWatchTimer;
+        private readonly List<LaunchWatch> launchWatches = new List<LaunchWatch>();
+        private sealed class LaunchWatch
+        {
+            public int CmdPid;
+            public DateTime Started;
+            public int GamePid;
+            public DateTime GameEndedAt;
+            public IntPtr ConsoleHwnd;
+        }
         private readonly JavaScriptSerializer json = new JavaScriptSerializer();
 
         private static readonly Regex VersionRx = new Regex(
             @"(v?\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d+)?(?:-[A-Za-z0-9]+)?|v?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+)?)$",
             RegexOptions.IgnoreCase);
 
+        private static readonly Regex VersionTokenRx = new Regex(
+            @"^(?<v>v?)(?<num>\d+(?:\.\d+){1,3})(?<suffix>-[A-Za-z0-9]+)?$",
+            RegexOptions.IgnoreCase);
+
+
         [DllImport("user32.dll")]
         private static extern bool ReleaseCapture();
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
@@ -219,7 +279,9 @@ namespace GTA6Launcher
             victoryRoot = "";
             toolsRoot = "";
             windowFile = Path.Combine(Boot.DataDir, "window.txt");
+            windowBackupFile = Path.Combine(Boot.DataDir, "window-backup.txt");
             sizeFile = Path.Combine(Boot.DataDir, "size.txt");
+            sizeBackupFile = Path.Combine(Boot.DataDir, "size-backup.txt");
             dirsFile = Path.Combine(Boot.DataDir, "dirs.txt");
             intervalFile = Path.Combine(Boot.DataDir, "interval.txt");
             repoFile = Path.Combine(Boot.DataDir, "repo.txt");
@@ -246,6 +308,7 @@ namespace GTA6Launcher
             KeyPreview = true;
 
             LoadWindowSize();
+            lastMaximized = WindowState == FormWindowState.Maximized;
             try
             {
                 string ico = Path.Combine(Boot.AppDir, "gta6.ico");
@@ -262,9 +325,21 @@ namespace GTA6Launcher
             Shown += async delegate { await InitWeb(); };
             ResizeEnd += delegate
             {
-                SyncPercentFromWindow();
-                SaveWindowSize();
-                SendWindowSize();
+                if (WindowState == FormWindowState.Normal)
+                {
+                    SyncPercentFromWindow();
+                    SaveWindowSize();
+                    SendWindowSize();
+                }
+            };
+            Resize += delegate
+            {
+                bool maximized = WindowState == FormWindowState.Maximized;
+                if (maximized != lastMaximized)
+                {
+                    lastMaximized = maximized;
+                    SendWindowState();
+                }
             };
             FormClosing += delegate(object sender, FormClosingEventArgs e)
             {
@@ -276,9 +351,20 @@ namespace GTA6Launcher
                     HideToTray();
                     return;
                 }
-                SaveWindowSize();
+                if (e.CloseReason != CloseReason.WindowsShutDown)
+                {
+                    // 启动器真的退出时，把仍然隐藏的 cmd 窗口恢复出来，
+                    // 让用户能自己看到并关闭它，而不是留下一个隐形进程锁目录。
+                    RevealHiddenConsoles();
+                }
+                if (WindowState == FormWindowState.Normal)
+                {
+                    SyncPercentFromWindow();
+                    SaveWindowSize();
+                }
                 try { if (updateTimer != null) updateTimer.Stop(); } catch { }
                 try { if (repoUpdateTimer != null) repoUpdateTimer.Stop(); } catch { }
+                try { if (launchWatchTimer != null) launchWatchTimer.Stop(); } catch { }
                 StopWatchers();
                 try { if (watchDebounce != null) { watchDebounce.Stop(); watchDebounce.Dispose(); } } catch { }
                 try { if (repoDebounce != null) { repoDebounce.Stop(); repoDebounce.Dispose(); } } catch { }
@@ -292,6 +378,13 @@ namespace GTA6Launcher
             repoUpdateTimer = new System.Windows.Forms.Timer();
             repoUpdateTimer.Interval = 30000;
             repoUpdateTimer.Tick += delegate { SendLayers(null); };
+
+            // 隐藏启动的 cmd 可能因为脚本卡住而一直不退；这里盯着它启动出来的
+            // 游戏进程，游戏一结束就把整棵 cmd 树收掉，不留下隐藏窗口占目录。
+            launchWatchTimer = new System.Windows.Forms.Timer();
+            launchWatchTimer.Interval = 2000;
+            launchWatchTimer.Tick += delegate { CheckLaunchWatches(); };
+            launchWatchTimer.Start();
 
             watchDebounce = new System.Windows.Forms.Timer();
             watchDebounce.Interval = 900;
@@ -332,59 +425,105 @@ namespace GTA6Launcher
         private void LoadWindowSize()
         {
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
-            pctW = 61;
-            pctH = 65;
+            int userW = BuiltinWindowPctW;
+            int userH = BuiltinWindowPctH;
 
-            // size.txt 保存默认窗口比例；window.txt 保存上次退出时的实际大小。
-            try
+            // 第二层：用户点“应用”保存的窗口尺寸；缺失时回退到内置的 61×65。
+            int savedW, savedH;
+            if (TryReadWindowPercent(sizeFile, out savedW, out savedH)
+                || TryReadWindowPercent(sizeBackupFile, out savedW, out savedH))
             {
-                if (File.Exists(sizeFile))
+                userW = savedW;
+                userH = savedH;
+            }
+            userPctW = userW;
+            userPctH = userH;
+
+            // 第一层：退出后窗口尺寸。开关开启且记录有效时优先使用；
+            // 没有记录或记录无效，再使用用户窗口尺寸，最后才是内置默认。
+            pctW = userPctW;
+            pctH = userPctH;
+            if (restoreSize)
+            {
+                int exitW, exitH;
+                if (TryReadExitWindowPercent(windowFile, wa, out exitW, out exitH)
+                    || TryReadExitWindowPercent(windowBackupFile, wa, out exitW, out exitH))
                 {
-                    string[] p = File.ReadAllText(sizeFile).Split('x');
-                    int w, h;
-                    if (p.Length == 2 && int.TryParse(p[0], out w) && int.TryParse(p[1], out h))
-                    {
-                        pctW = Math.Max(40, Math.Min(100, w));
-                        pctH = Math.Max(40, Math.Min(100, h));
-                    }
+                    pctW = exitW;
+                    pctH = exitH;
                 }
             }
-            catch { }
 
             Width = Math.Max(980, (int)(wa.Width * pctW / 100.0));
             Height = Math.Max(620, (int)(wa.Height * pctH / 100.0));
 
-            if (restoreSize)
-            {
-                try
-                {
-                    if (File.Exists(windowFile))
-                    {
-                        string[] p = File.ReadAllText(windowFile).Split('x');
-                        int w, h;
-                        if (p.Length == 2 && int.TryParse(p[0], out w) && int.TryParse(p[1], out h)
-                            && w >= 980 && h >= 620 && w <= wa.Width + 40 && h <= wa.Height + 40)
-                        {
-                            Width = w;
-                            Height = h;
-                            pctW = Math.Max(40, Math.Min(100, (int)Math.Round(w * 100.0 / wa.Width)));
-                            pctH = Math.Max(40, Math.Min(100, (int)Math.Round(h * 100.0 / wa.Height)));
-                        }
-                    }
-                }
-                catch { }
-            }
-
             Left = wa.Left + (wa.Width - Width) / 2;
             Top = wa.Top + (wa.Height - Height) / 2;
+        }
+
+        private static bool TryReadWindowPercent(string file, out int w, out int h)
+        {
+            w = 0;
+            h = 0;
+            try
+            {
+                if (!File.Exists(file)) return false;
+                string[] p = File.ReadAllText(file).Split('x');
+                int a, b;
+                if (p.Length == 2 && int.TryParse(p[0], out a) && int.TryParse(p[1], out b))
+                {
+                    w = Math.Max(40, Math.Min(100, a));
+                    h = Math.Max(40, Math.Min(100, b));
+                    return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool TryReadExitWindowPercent(string file, Rectangle wa, out int w, out int h)
+        {
+            w = 0;
+            h = 0;
+            try
+            {
+                if (!File.Exists(file)) return false;
+                string[] p = File.ReadAllText(file).Split('x');
+                int a, b;
+                if (p.Length != 2 || !int.TryParse(p[0], out a) || !int.TryParse(p[1], out b)) return false;
+                if (a < 980 || b < 620 || a > wa.Width + 40 || b > wa.Height + 40) return false;
+                w = Math.Max(40, Math.Min(100, (int)Math.Round(a * 100.0 / wa.Width)));
+                h = Math.Max(40, Math.Min(100, (int)Math.Round(b * 100.0 / wa.Height)));
+                return true;
+            }
+            catch { }
+            return false;
+        }
+
+        private void SaveUserWindowSize()
+        {
+            try
+            {
+                Directory.CreateDirectory(Boot.DataDir);
+                string value = userPctW + "x" + userPctH;
+                File.WriteAllText(sizeFile, value, Encoding.UTF8);
+                File.WriteAllText(sizeBackupFile, value, Encoding.UTF8);
+            }
+            catch { }
         }
 
         private void SaveWindowSize()
         {
             try
             {
+                Rectangle wa = Screen.FromControl(this).WorkingArea;
+                if (wa.Width <= 0 || wa.Height <= 0) return;
+                pctW = Math.Max(40, Math.Min(100, (int)Math.Round(Width * 100.0 / wa.Width)));
+                pctH = Math.Max(40, Math.Min(100, (int)Math.Round(Height * 100.0 / wa.Height)));
                 Directory.CreateDirectory(Boot.DataDir);
-                File.WriteAllText(windowFile, Width + "x" + Height, Encoding.UTF8);
+                string value = Width + "x" + Height;
+                File.WriteAllText(windowFile, value, Encoding.UTF8);
+                File.WriteAllText(windowBackupFile, value, Encoding.UTF8);
             }
             catch { }
         }
@@ -788,19 +927,16 @@ namespace GTA6Launcher
 
         private void ApplyWindowPercent(int w, int h)
         {
-            pctW = Math.Max(40, Math.Min(100, w));
-            pctH = Math.Max(40, Math.Min(100, h));
+            userPctW = Math.Max(40, Math.Min(100, w));
+            userPctH = Math.Max(40, Math.Min(100, h));
+            pctW = userPctW;
+            pctH = userPctH;
             Rectangle wa = Screen.FromControl(this).WorkingArea;
             Width = Math.Max(980, (int)(wa.Width * pctW / 100.0));
             Height = Math.Max(620, (int)(wa.Height * pctH / 100.0));
             Left = wa.Left + (wa.Width - Width) / 2;
             Top = wa.Top + (wa.Height - Height) / 2;
-            try
-            {
-                Directory.CreateDirectory(Boot.DataDir);
-                File.WriteAllText(sizeFile, pctW + "x" + pctH, Encoding.UTF8);
-            }
-            catch { }
+            SaveUserWindowSize();
             SaveWindowSize();
             SendWindowSize();
         }
@@ -846,6 +982,21 @@ namespace GTA6Launcher
                 msg["cmd"] = "windowSize";
                 msg["w"] = pctW;
                 msg["h"] = pctH;
+                msg["defaultW"] = userPctW;
+                msg["defaultH"] = userPctH;
+                web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
+            }
+            catch { }
+        }
+
+        private void SendWindowState()
+        {
+            if (!webReady) return;
+            try
+            {
+                Dictionary<string, object> msg = new Dictionary<string, object>();
+                msg["cmd"] = "windowState";
+                msg["maximized"] = WindowState == FormWindowState.Maximized;
                 web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
             }
             catch { }
@@ -898,7 +1049,7 @@ namespace GTA6Launcher
             if (!e.IsSuccess) { Boot.Trace("nav fail " + e.WebErrorStatus); return; }
             webReady = true;
             Boot.Trace("nav done");
-            Task.Delay(120).ContinueWith(delegate { try { BeginInvoke(new Action(delegate { SendLayers(null); SendWindowSize(); SendPaths(); SendSettings(); SendLauncherVersion(); SendBackground("init"); })); } catch { } });
+            Task.Delay(120).ContinueWith(delegate { try { BeginInvoke(new Action(delegate { SendLayers(null); SendWindowSize(); SendWindowState(); SendPaths(); SendSettings(); SendLauncherVersion(); SendBackground("init"); })); } catch { } });
             Task.Delay(1200).ContinueWith(delegate { try { BeginInvoke(new Action(delegate { CheckLauncherUpdate(false); })); } catch { } });
         }
 
@@ -1004,6 +1155,8 @@ namespace GTA6Launcher
                 {
                     WindowState = WindowState == FormWindowState.Maximized
                         ? FormWindowState.Normal : FormWindowState.Maximized;
+                    lastMaximized = WindowState == FormWindowState.Maximized;
+                    SendWindowState();
                     return;
                 }
                 if (cmd == "close") { Close(); return; }
@@ -1095,6 +1248,44 @@ namespace GTA6Launcher
             catch (Exception ex) { Boot.Trace("write last used fail " + ex.Message); }
         }
 
+        private static void SuppressDuplicateUpdates(List<Dictionary<string, object>> list)
+        {
+            Dictionary<string, Dictionary<string, object>> best = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < list.Count; i++)
+            {
+                Dictionary<string, object> layer = list[i];
+                string key = Convert.ToString(layer["familyKey"]);
+                if (string.IsNullOrEmpty(key)) continue;
+                if (!best.ContainsKey(key))
+                {
+                    best[key] = layer;
+                    continue;
+                }
+                Dictionary<string, object> old = best[key];
+                string nv = Convert.ToString(layer["exactVersion"]);
+                if (nv.Length == 0) nv = Convert.ToString(layer["version"]);
+                string ov = Convert.ToString(old["exactVersion"]);
+                if (ov.Length == 0) ov = Convert.ToString(old["version"]);
+                int cmp = CompareVersions(nv, ov);
+                bool newerLastUsed = Convert.ToBoolean(layer["lastUsed"]) && !Convert.ToBoolean(old["lastUsed"]);
+                if (cmp > 0 || (cmp == 0 && newerLastUsed)) best[key] = layer;
+            }
+
+            // 列表全部保留；同一更新线里只有最高版本那一套参与更新判断，
+            // 旧版和重复构建仍然显示，但不再显示“有新版”，也不计入更新数量。
+            for (int i = 0; i < list.Count; i++)
+            {
+                Dictionary<string, object> layer = list[i];
+                string key = Convert.ToString(layer["familyKey"]);
+                if (string.IsNullOrEmpty(key) || !best.ContainsKey(key)) continue;
+                if (object.ReferenceEquals(layer, best[key])) continue;
+                layer["updateAvailable"] = false;
+                layer["latestVersion"] = layer["version"];
+                layer["latestPackage"] = "";
+                layer["updateNote"] = "";
+            }
+        }
+
         private List<Dictionary<string, object>> ScanLayers()
         {
             List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
@@ -1133,8 +1324,8 @@ namespace GTA6Launcher
                 }
             }
 
-            // 不再按同一家只留最新版，也不保存或推断任何默认层。
-            // 目录里扫到的每一项都列出来，用户自己点哪一项就用哪一项。
+            // 同一更新线只让版本最高的一套参与更新判断；旧同线构建仍然显示，文件不删。
+            SuppressDuplicateUpdates(list);
             list.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
                 int oa = FamilyOrder(Convert.ToString(a["family"]));
@@ -1163,11 +1354,14 @@ namespace GTA6Launcher
 
         private Dictionary<string, object> BuildLayer(string dir, string name)
         {
-            string family = FamilyFrom(name);
-            string version = VersionFrom(name);
             LayerScanInfo scan = ScanLayerGeneric(dir);
             if (scan == null) return null;
             dir = scan.Root;
+            string family = FamilyFromForLayer(dir, name);
+            string folderVersion = VersionFrom(name);
+            // 显示和更新比较都以包内版本文件为准；目录名只在包内没有版本时兜底。
+            // 这样目录还叫旧名、内容已经换版时，不会显示旧版本，也不会拿旧版本去比更新。
+            string version = InstalledVersionFrom(dir, folderVersion);
 
             string key = KeyFor(family, name);
             if (!IsKnownFamilyKey(key))
@@ -1205,14 +1399,18 @@ namespace GTA6Launcher
             {
                 if (!Convert.ToBoolean(entries[i]["amd"])) { allEntryAmd = false; break; }
             }
-            bool isAmd = folderAmd || docsAmd || (entries.Count > 0 && allEntryAmd);
-            if (folderAmd || docsAmd)
+            bool versionAmd = IsAmd(version) || Regex.IsMatch(version ?? "", @"^\s*AMD\b", RegexOptions.IgnoreCase);
+            bool isAmd = folderAmd || docsAmd || versionAmd || (entries.Count > 0 && allEntryAmd);
+            if (folderAmd || docsAmd || versionAmd)
             {
                 for (int i = 0; i < entries.Count; i++) entries[i]["amd"] = true;
             }
-            List<Dictionary<string, object>> hotkeys = IsKnownFamilyKey(key)
-                ? Hotkeys(key)
-                : MergeHotkeys(Hotkeys(key), scan.Hotkeys);
+            // 已知项目先用已经实测稳定的内置热键表；表里没有热键，
+            // 或者项目本身没认出来时，才去扫层目录里的说明、README、配置和启动脚本。
+            List<Dictionary<string, object>> knownHotkeys = Hotkeys(key);
+            List<Dictionary<string, object>> hotkeys = knownHotkeys.Count > 0
+                ? knownHotkeys
+                : scan.Hotkeys;
             bool configured = IsLayerConfigured(dir);
             bool hasDlss = HasLayerLibrary(dir, "dlss", "nvngx_dlss.dll");
             bool hasStreamline = HasLayerLibrary(dir, "streamline", "sl.dlss_g.dll");
@@ -1239,14 +1437,13 @@ namespace GTA6Launcher
             Dictionary<string, object> layer = new Dictionary<string, object>();
             layer["id"] = name;
             layer["folder"] = name;
+            layer["title"] = FolderLabelFor(name, version);
             layer["displayName"] = known ? name : family;
             layer["family"] = family;
             layer["familyKey"] = key;
             layer["badge"] = Badge(family);
             layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
-            layer["version"] = isAmd
-                ? (shownVersion.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0 ? shownVersion : "AMD " + shownVersion)
-                : shownVersion;
+            layer["version"] = DisplayVersionLabel(version, isAmd);
             layer["exactVersion"] = BuildExact(dir, shownVersion);
             layer["desc"] = desc;
             layer["projectName"] = projectName;
@@ -1279,9 +1476,11 @@ namespace GTA6Launcher
 
             UpdateInfo update = FindUpdate(family, key, version, name);
             layer["updateAvailable"] = update != null;
-            layer["latestVersion"] = update != null ? ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : (isAmd ? "AMD " + shownVersion : shownVersion);
+            layer["latestVersion"] = update != null
+                ? DisplayUpdateLabel(update, isAmd)
+                : DisplayVersionLabel(version, isAmd);
             layer["latestPackage"] = update != null ? update.PackagePath : "";
-            layer["updateNote"] = update != null ? "本地源码仓库已有 " + ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : "";
+            layer["updateNote"] = update != null ? "本地源码仓库已有 " + DisplayUpdateLabel(update, isAmd) : "";
             return layer;
         }
 
@@ -1343,21 +1542,34 @@ namespace GTA6Launcher
         {
             string name = Path.GetFileName(file);
             string family = FamilyFrom(name);
-            string version = VersionFrom(name);
+            string version = "";
             string key = KeyFor(family, name);
             bool installer = name.IndexOf("setup", StringComparison.OrdinalIgnoreCase) >= 0
                 || name.IndexOf("installer", StringComparison.OrdinalIgnoreCase) >= 0
                 || name.IndexOf("install", StringComparison.OrdinalIgnoreCase) >= 0;
-            bool isAmd = key.EndsWith("-amd", StringComparison.OrdinalIgnoreCase) || IsAmdEntryFile(file);
 
             string product = "";
+            FileVersionInfo vi = null;
             try
             {
-                FileVersionInfo vi = FileVersionInfo.GetVersionInfo(file);
+                vi = FileVersionInfo.GetVersionInfo(file);
                 product = CleanProjectName(vi.ProductName);
                 if (product.Length == 0) product = CleanProjectName(vi.FileDescription);
+
+                // 单文件启动器先读 exe 自己的版本资源；文件名可能写错，不能压过文件内容。
+                version = VersionFromText(vi.ProductVersion, true);
+                if (version.Length == 0) version = VersionFromText(vi.FileVersion, true);
             }
             catch { }
+            if (version.Length == 0)
+            {
+                version = VersionFrom(name);
+                if (version == "—" || IsZeroVersion(version)) version = "";
+            }
+            bool isAmd = key.EndsWith("-amd", StringComparison.OrdinalIgnoreCase)
+                || IsAmd(version)
+                || Regex.IsMatch(version ?? "", @"^\s*AMD\b", RegexOptions.IgnoreCase)
+                || IsAmdEntryFile(file);
             if (product.Length > 0) family = product;
             if (family.Length == 0) family = Path.GetFileNameWithoutExtension(name);
 
@@ -1382,9 +1594,7 @@ namespace GTA6Launcher
             layer["familyKey"] = key;
             layer["badge"] = Badge(family);
             layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
-            layer["version"] = isAmd
-                ? (shownVersion.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0 ? shownVersion : "AMD " + shownVersion)
-                : shownVersion;
+            layer["version"] = DisplayVersionLabel(version, isAmd);
             layer["exactVersion"] = shownVersion;
             string projectName = CleanProjectName(family);
             if (projectName.Length == 0) projectName = CleanProjectName(Path.GetFileNameWithoutExtension(name));
@@ -1409,9 +1619,11 @@ namespace GTA6Launcher
             layer["isFile"] = true;
             UpdateInfo update = installer ? null : FindUpdate(family, key, version, name, true);
             layer["updateAvailable"] = update != null;
-            layer["latestVersion"] = update != null ? ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : layer["version"];
+            layer["latestVersion"] = update != null
+                ? DisplayUpdateLabel(update, isAmd)
+                : layer["version"];
             layer["latestPackage"] = update != null ? update.PackagePath : "";
-            layer["updateNote"] = update != null ? "本地源码仓库已有 " + ((isAmd || update.Amd) ? "AMD " + update.Version : update.Version) : "";
+            layer["updateNote"] = update != null ? "本地源码仓库已有 " + DisplayUpdateLabel(update, isAmd) : "";
             return layer;
         }
 
@@ -1501,6 +1713,7 @@ namespace GTA6Launcher
             public string PackagePath;
             public string FamilyKey;
             public bool Amd;
+            public bool Test;
             public int Rank;
         }
 
@@ -1513,10 +1726,11 @@ namespace GTA6Launcher
 
         private UpdateInfo FindUpdate(string family, string key, string installedVersion, string installedName, bool preferExe = false)
         {
+            if (string.IsNullOrEmpty(installedVersion) || installedVersion == "—") return null;
             List<string> dirs = RepoDirs(key, family, installedName);
             if (dirs.Count == 0) return null;
 
-            string compareInstalled = installedVersion;
+            string compareInstalled = BaseVersion(installedVersion);
             // CNF-Larp 的目录名 v2.0 是整合包编号，实际 build 是 2026.12.05.11.18。
             if (key == "cnf" && string.Equals(installedVersion, "v2.0", StringComparison.OrdinalIgnoreCase))
                 compareInstalled = "v2026.12.05.11.18";
@@ -1524,6 +1738,7 @@ namespace GTA6Launcher
             bool knownKey = IsKnownPackageKey(key);
             bool isDarner = key == "darner";
             UpdateInfo best = null;
+            UpdateInfo bestTest = null;
             for (int d = 0; d < dirs.Count; d++)
             {
                 string dir = dirs[d];
@@ -1532,38 +1747,58 @@ namespace GTA6Launcher
                 for (int i = 0; i < files.Length; i++)
                 {
                     string name = Path.GetFileName(files[i]);
-                    PackageMeta meta = ReadPackageMeta(files[i]);
+                    string ext = Path.GetExtension(name).ToLowerInvariant();
+                    PackageMeta meta = null;
                     bool matches = IsPackageFor(key, name);
                     if (!matches && !knownKey)
-                        matches = IsPackageForProject(family, installedName, files[i], name, meta);
-                    if (!matches && !knownKey)
-                        matches = IsPackageForFamily(family, name);
-                    if (!matches) continue;
-                    if (!IsUsablePackage(files[i], isDarner)) continue;
-                    string v = FileVersion(name);
-                    if (!knownKey && meta.Version.Length > 0)
                     {
+                        meta = ReadPackageMeta(files[i]);
+                        matches = IsPackageForProject(family, installedName, files[i], name, meta);
+                        if (!matches) matches = IsPackageForFamily(family, name);
+                    }
+                    if (!matches) continue;
+
+                    if (knownKey)
+                    {
+                        // 已知项目的包名已经足够判断版本；不要再打开上百 MB 的 zip
+                        // 扫全部条目，否则启动扫描会被 OceanDrive 这类大包拖到好几秒。
+                        string lowerName = name.ToLowerInvariant();
+                        if (lowerName.Contains("setup") || lowerName.Contains("installer") || lowerName.Contains("install")) continue;
+                        if (isDarner ? ext != ".exe" : (ext != ".zip" && ext != ".exe")) continue;
+                    }
+                    else if (!IsUsablePackage(files[i], isDarner)) continue;
+                    string v = BaseVersion(FileVersion(name));
+                    if (!knownKey)
+                    {
+                        if (meta == null) meta = ReadPackageMeta(files[i]);
                         // 包名里没有版本号时，用包内 BUILD/README 开头的版本。
                         if (v.Length == 0) v = meta.Version;
                     }
                     if (v.Length == 0) continue;
                     int cmp = CompareVersions(v, compareInstalled);
                     if (cmp <= 0) continue;
-                    int rank = PackageRank(files[i], meta.Kind, preferExe);
-                    if (best == null
-                        || CompareVersions(v, best.Version) > 0
-                        || (CompareVersions(v, best.Version) == 0 && rank < best.Rank))
+                    int rank = PackageRank(files[i], meta == null ? "" : meta.Kind, preferExe);
+                    bool testOnly = IsPreReleasePackage(name)
+                        && installedVersion.IndexOf("-rc", StringComparison.OrdinalIgnoreCase) < 0;
+                    UpdateInfo target = testOnly ? bestTest : best;
+                    if (target == null
+                        || CompareVersions(v, target.Version) > 0
+                        || (CompareVersions(v, target.Version) == 0 && rank < target.Rank))
                     {
-                        best = new UpdateInfo();
-                        best.Version = v;
-                        best.PackagePath = files[i];
-                        best.FamilyKey = key;
-                        best.Amd = PackageLooksAmd(files[i]);
-                        best.Rank = rank;
+                        UpdateInfo candidate = new UpdateInfo();
+                        candidate.Version = v;
+                        candidate.PackagePath = files[i];
+                        candidate.FamilyKey = key;
+                        candidate.Amd = knownKey ? IsAmd(name) : PackageLooksAmd(files[i]);
+                        candidate.Test = testOnly;
+                        candidate.Rank = rank;
+                        if (testOnly) bestTest = candidate;
+                        else best = candidate;
                     }
                 }
             }
-            return best;
+            // 有正式版就只提示正式版；没有正式版才把测试包作为可选项提示。
+            return best != null ? best : bestTest;
         }
 
         private List<string> RepoDirs(string key, string family, string installedName)
@@ -1576,6 +1811,9 @@ namespace GTA6Launcher
             string mapped = MappedRepoDir(key, root);
             if (mapped.Length > 0 && Directory.Exists(mapped) && seen.Add(Path.GetFullPath(mapped)))
                 list.Add(mapped);
+
+            // dilih 是独立支线，只认自己的仓库；没有自己的仓库时不能回落到 LarpCity 主线。
+            if (key == "dilih") return list;
 
             string[] tokens = ProjectTokens(family, installedName);
             if (tokens.Length == 0) return list;
@@ -1614,6 +1852,7 @@ namespace GTA6Launcher
             else if (key == "larp-amd") mapped = Path.Combine(root, "LARP");
             else if (key == "larp-linux") mapped = Path.Combine(root, "LARP");
             else if (key == "larpcity" || key == "larpcity-amd") mapped = Path.Combine(root, "LarpCity");
+            else if (key == "dilih") mapped = Path.Combine(root, "DropItLikeItsHot");
             else if (key == "cnf") mapped = Path.Combine(root, "CNF-Larp");
             else if (key == "nerr") mapped = Path.Combine(root, "CNF-Larp-Nerr");
             else if (key == "darner") mapped = Path.Combine(root, "Darner");
@@ -1899,7 +2138,7 @@ namespace GTA6Launcher
         private static bool IsKnownPackageKey(string key)
         {
             return key == "larp" || key == "larp-amd" || key == "larp-linux"
-                || key == "larpcity" || key == "larpcity-amd"
+                || key == "larpcity" || key == "larpcity-amd" || key == "dilih"
                 || key == "cnf" || key == "nerr" || key == "darner"
                 || key == "delusion" || key == "gimzzy"
                 || key == "oceandrive" || key == "vertex";
@@ -1923,6 +2162,11 @@ namespace GTA6Launcher
             if (ext == ".exe") return true;
             if (ext != ".zip") return false;
             return ZipHasUsableRoot(path);
+        }
+
+        private static bool IsPreReleasePackage(string name)
+        {
+            return Regex.IsMatch(name ?? "", @"(?:^|[-_.])rc(?:[.\-]?\d+)?(?:[-_.]|$)", RegexOptions.IgnoreCase);
         }
 
         private static bool ZipHasUsableRoot(string path)
@@ -1995,6 +2239,10 @@ namespace GTA6Launcher
                     && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0
                     && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "dilih")
+                return name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && (name.IndexOf("Larp-dilih", StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase));
             if (key == "cnf")
                 return (name.StartsWith("CNF-Larp-v", StringComparison.OrdinalIgnoreCase)
                     || name.StartsWith("CNF-Larp v", StringComparison.OrdinalIgnoreCase))
@@ -2386,6 +2634,13 @@ namespace GTA6Launcher
         {
             try
             {
+                // 换版前先把本机默认尺寸落盘；配置在 LocalAppData，更新脚本只替换 exe，
+                // 不会碰 size.txt / size-backup.txt。即使主文件以后损坏，也能从备份恢复。
+                if (WindowState == FormWindowState.Normal)
+                {
+                    SyncPercentFromWindow();
+                    SaveWindowSize();
+                }
                 string target = Application.ExecutablePath;
                 string script = Path.Combine(Path.GetDirectoryName(newExe), "apply-update.ps1");
                 string targetArg = target.Replace("'", "''");
@@ -2427,7 +2682,14 @@ namespace GTA6Launcher
         private static List<Dictionary<string, object>> Hotkeys(string key)
         {
             List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
-            if (key == "darner" || key == "revictory") return list;
+            if (key == "revictory") return list;
+            if (key == "darner")
+            {
+                list.Add(Key("F1", "设置菜单"));
+                list.Add(Key("F2", "顾问提示"));
+                list.Add(Key("F3", "统计面板"));
+                return list;
+            }
             if (key == "foxhound") { list.Add(Key("F1", "设置菜单")); return list; }
             if (key == "larpcity" || key == "larpcity-amd")
             {
@@ -2472,12 +2734,12 @@ namespace GTA6Launcher
         {
             List<string> t = new List<string>();
             if (key == "larp" || key == "larp-amd" || key == "larp-linux") { t.Add("worldsmith"); t.Add("vcpd"); t.Add("dlc"); t.Add("hdr"); return t; }
-            if (key == "larpcity" || key == "larpcity-amd") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); return t; }
+            if (key == "larpcity" || key == "larpcity-amd") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); t.Add("menyoo"); return t; }
             if (key == "cnf") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); return t; }
             if (key == "nerr") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); t.Add("hdr"); return t; }
             if (key == "delusion") { t.Add("worldsmith"); t.Add("dlc"); t.Add("hdr"); return t; }
-            if (key == "darner") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); return t; }
-            if (key == "gimzzy") { t.Add("dlc"); t.Add("hdr"); return t; }
+            if (key == "darner") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); t.Add("menyoo"); return t; }
+            if (key == "gimzzy") { t.Add("dlc"); t.Add("hdr"); t.Add("menyoo"); return t; }
             return t;
         }
 
@@ -2580,6 +2842,7 @@ namespace GTA6Launcher
             if (n.Contains("dlc") || n.Contains("解锁")) return true;
             if (n.Contains("l&d") || n.Contains("l＆d") || n.Contains("人物替换") ||
                 n.Contains("protagonist") || n.Contains("swap")) return true;
+            if (n.Contains("menyoo")) return true;
             if (n.Contains("hdr")) return true;
             return false;
         }
@@ -2637,7 +2900,9 @@ namespace GTA6Launcher
             d["summary"] = summary ?? "";
             d["direct"] = direct;
             // 按工具本身分，不按 01/02/03 文件夹分：能直接注入的才算可安装，外部挂载/手动打开的不算。
-            d["installable"] = IsInjectableToolName(name);
+            // 但放进 01-启动器可安装 的条目仍以此目录为准；Menyoo 这类自带安装脚本的也按可安装处理。
+            bool inInstallGroup = Regex.IsMatch(group ?? "", @"^\s*01[-_ ]");
+            d["installable"] = inInstallGroup || IsInjectableToolName(name);
             // 是否属于“注入游戏”的工具；外部表/说明等单独打开的不算注入类。
             d["injectable"] = IsInjectableTool(name, path, entry);
             return d;
@@ -2740,25 +3005,29 @@ namespace GTA6Launcher
 
         private static string FindLayerExe(string dir)
         {
-            string[] files;
-            try
-            {
-                files = Directory.GetFiles(dir, "*.exe", System.IO.SearchOption.TopDirectoryOnly);
-            }
-            catch { return ""; }
-
+            string[] roots = new string[] { dir, Path.Combine(dir, "bin") };
             string fallback = "";
-            for (int i = 0; i < files.Length; i++)
+            for (int r = 0; r < roots.Length; r++)
             {
-                string file = files[i];
-                string name = Path.GetFileName(file);
-                if (string.Equals(name, "larp-nerr.exe", StringComparison.OrdinalIgnoreCase)) continue;
-                if (string.Equals(name, "darner.exe", StringComparison.OrdinalIgnoreCase)) continue;
-                if (string.Equals(name, "victory.exe", StringComparison.OrdinalIgnoreCase)
-                    && File.Exists(Path.Combine(dir, "Foxhound.exe"))) continue;
-                if (name.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return file;
-                if (name.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return file;
-                if (fallback.Length == 0) fallback = file;
+                string[] files;
+                try
+                {
+                    files = Directory.GetFiles(roots[r], "*.exe", System.IO.SearchOption.TopDirectoryOnly);
+                }
+                catch { continue; }
+
+                for (int i = 0; i < files.Length; i++)
+                {
+                    string file = files[i];
+                    string name = Path.GetFileName(file);
+                    if (string.Equals(name, "larp-nerr.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.Equals(name, "darner.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.Equals(name, "victory.exe", StringComparison.OrdinalIgnoreCase)
+                        && File.Exists(Path.Combine(dir, "Foxhound.exe"))) continue;
+                    if (name.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return file;
+                    if (name.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return file;
+                    if (fallback.Length == 0) fallback = file;
+                }
             }
             return fallback;
         }
@@ -2783,6 +3052,7 @@ namespace GTA6Launcher
         {
             if (key == "larp" || key == "larp-amd" || key == "larp-linux") return "#41e6ff";
             if (key == "larpcity" || key == "larpcity-amd") return "#41e6ff";
+            if (key == "dilih") return "#ff84b0";
             if (key == "cnf") return "#ff4d9d";
             if (key == "nerr") return "#5ce1a2";
             if (key == "delusion") return "#b388ff";
@@ -2818,6 +3088,7 @@ namespace GTA6Launcher
             if (family.StartsWith("CNF-Larp-Nerr")) return "N";
             if (family.StartsWith("CNF-Larp")) return "CNF";
             if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "LC";
+            if (family.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase)) return "DLH";
             if (family.StartsWith("LARP")) return "L";
             if (family.StartsWith("DelusionFix")) return "DF";
             if (family.StartsWith("Darner")) return "D";
@@ -2837,6 +3108,7 @@ namespace GTA6Launcher
         private static int FamilyOrder(string family)
         {
             if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return 35;
+            if (family.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase)) return 36;
             if (family.StartsWith("LARP")) return 10;
             if (family.StartsWith("CNF-Larp-Nerr")) return 20;
             if (family.StartsWith("CNF-Larp")) return 30;
@@ -2852,6 +3124,8 @@ namespace GTA6Launcher
 
         private static string FamilyKey(string family)
         {
+            if (family.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase)
+                || family.StartsWith("Larp-dilih", StringComparison.OrdinalIgnoreCase)) return "dilih";
             if (family.StartsWith("CNF-Larp-Nerr")) return "nerr";
             if (family.StartsWith("CNF-Larp")) return "cnf";
             if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "larpcity";
@@ -3012,8 +3286,35 @@ namespace GTA6Launcher
                 || name.IndexOf("_linux", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        private static string FamilyFromForLayer(string dir, string name)
+        {
+            string branch = BranchMarkerFrom(dir, name);
+            if (branch.Length > 0) return branch;
+            return FamilyFrom(name);
+        }
+
+        private static string BranchMarkerFrom(string dir, string name)
+        {
+            if (Regex.IsMatch(name ?? "", @"(?i)(larp-dilih|\bdilih\b|dropitlikeitshot)"))
+                return "DropItLikeItsHot";
+            string[] lines = new string[]
+            {
+                ReadFirstLine(Path.Combine(dir, "BUILD.txt")),
+                ReadFirstLine(Path.Combine(dir, "README.txt")),
+                ReadFirstLine(Path.Combine(dir, "README.md"))
+            };
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (Regex.IsMatch(lines[i] ?? "", @"(?i)^\s*(?:#+\s*)?(?:larp-dilih|dropitlikeitshot)\b"))
+                    return "DropItLikeItsHot";
+            }
+            return "";
+        }
+
         private static string FamilyFrom(string name)
         {
+            if (Regex.IsMatch(name ?? "", @"(?i)(larp-dilih|\bdilih\b|dropitlikeitshot)"))
+                return "DropItLikeItsHot";
             if (name.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "LarpCity";
             if (name.StartsWith("OceanDrive", StringComparison.OrdinalIgnoreCase)) return "OceanDrive";
             if (name.StartsWith("Vertex", StringComparison.OrdinalIgnoreCase)) return "Vertex";
@@ -3055,6 +3356,7 @@ namespace GTA6Launcher
                 case "larp-linux":
                 case "larpcity":
                 case "larpcity-amd":
+                case "dilih":
                 case "cnf":
                 case "nerr":
                 case "delusion":
@@ -3550,6 +3852,143 @@ namespace GTA6Launcher
             return scan != null ? scan.Root : dir;
         }
 
+        /// <summary>
+        /// 文件夹名只允许做一件事：当文件夹名末尾的版本段和实际版本格式一致，
+        /// 并且实际版本更高（升级）时，只替换其中的数字；项目名、前缀、后缀和
+        /// 其他文字一律不动。降级、同版本或格式不一致时，原样保留文件夹名。
+        /// </summary>
+        private static string FolderLabelFor(string name, string version)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            string actual = BaseVersion(CleanDisplayVersion(version));
+            if (actual.Length == 0 || actual == "—") return name;
+
+            Match m = VersionRx.Match(name);
+            if (!m.Success) return name;
+            if (!SameVersionShape(m.Value, actual)) return name;
+            // 只有升级才把文件夹名里的版本数字往上改；降级或同版本保持原名，
+            // 因为磁盘上的文件夹本来就还是那个名字。
+            if (CompareVersions(actual, m.Value) <= 0) return name;
+
+            Match folderToken = VersionTokenRx.Match(m.Value);
+            Match actualToken = VersionTokenRx.Match(actual);
+            if (!folderToken.Success || !actualToken.Success) return name;
+
+            string replacement = folderToken.Groups["v"].Value
+                + actualToken.Groups["num"].Value
+                + folderToken.Groups["suffix"].Value;
+            return name.Substring(0, m.Index) + replacement + name.Substring(m.Index + m.Length);
+        }
+
+        private static bool SameVersionShape(string a, string b)
+        {
+            Match ma = VersionTokenRx.Match(a ?? "");
+            Match mb = VersionTokenRx.Match(b ?? "");
+            if (!ma.Success || !mb.Success) return false;
+
+            bool va = ma.Groups["v"].Value.Length > 0;
+            bool vb = mb.Groups["v"].Value.Length > 0;
+            if (va != vb) return false;
+
+            string[] na = ma.Groups["num"].Value.Split('.');
+            string[] nb = mb.Groups["num"].Value.Split('.');
+            if (na.Length != nb.Length) return false;
+            for (int i = 0; i < na.Length; i++)
+            {
+                if (na[i].Length != nb[i].Length) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 已装版本按“就近取”的顺序识别：
+        /// 1. 包内明确的版本文件（version.txt / 版本.txt）；
+        /// 2. 包内 BUILD 描述开头明确写出的 v 版本；
+        /// 3. 启动器/兼容层 exe 的版本资源；
+        /// 4. exe 文件名里的版本；
+        /// 5. 最后才用文件夹/项目名里的版本；
+        /// 6. 都没有就返回空，不造一个假版本号。
+        /// </summary>
+        private static string InstalledVersionFrom(string dir, string fallback)
+        {
+            string version = VersionFromVersionFiles(dir);
+            if (version.Length > 0) return version;
+
+            string exe = FindLayerExe(dir);
+            if (exe.Length > 0)
+            {
+                version = VersionFromExeMetadata(exe);
+                if (version.Length > 0) return version;
+
+                version = VersionFrom(Path.GetFileName(exe));
+                if (version.Length > 0 && version != "—" && !IsZeroVersion(version)) return version;
+            }
+
+            if (!string.IsNullOrEmpty(fallback) && fallback != "—" && !IsZeroVersion(fallback)) return fallback;
+            return "";
+        }
+
+        private static string VersionFromVersionFiles(string dir)
+        {
+            string[] versionFiles = new string[] { "version.txt", "版本.txt" };
+            for (int i = 0; i < versionFiles.Length; i++)
+            {
+                string line = ReadFirstLine(Path.Combine(dir, versionFiles[i]));
+                if (line.Length == 0) continue;
+                string v = VersionFromText(line, true);
+                if (v.Length > 0) return v;
+            }
+
+            // BUILD 首行经常是长描述，里面会夹带别的版本号；
+            // 这里只认明确带 v 的版本，避免把描述里的 1.1.8 之类当成包版本。
+            string[] buildFiles = new string[] { "BUILD.txt", @"bin\BUILD.txt" };
+            for (int i = 0; i < buildFiles.Length; i++)
+            {
+                string line = ReadFirstLine(Path.Combine(dir, buildFiles[i]));
+                if (line.Length == 0) continue;
+                string v = VersionFromText(line, false);
+                if (v.Length > 0) return v;
+            }
+            return "";
+        }
+
+        private static string VersionFromText(string text, bool allowBareVersion)
+        {
+            text = (text ?? "").Trim().TrimStart('\uFEFF');
+            if (text.Length == 0) return "";
+            Match m = Regex.Match(text, @"\bv\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+)?\b", RegexOptions.IgnoreCase);
+            if (!m.Success && allowBareVersion)
+                m = Regex.Match(text, @"\b\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+)?\b", RegexOptions.IgnoreCase);
+            if (!m.Success) return "";
+            string v = m.Value;
+            if (IsZeroVersion(v)) return "";
+            return v.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? v : "v" + v;
+        }
+
+        private static bool IsZeroVersion(string version)
+        {
+            string s = (version ?? "").Trim().TrimStart('v', 'V');
+            string[] parts = s.Split('.');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int n;
+                if (int.TryParse(parts[i], out n) && n > 0) return false;
+            }
+            return parts.Length > 0;
+        }
+
+        private static string VersionFromExeMetadata(string exe)
+        {
+            try
+            {
+                FileVersionInfo vi = FileVersionInfo.GetVersionInfo(exe);
+                string v = VersionFromText(vi.ProductVersion, true);
+                if (v.Length == 0) v = VersionFromText(vi.FileVersion, true);
+                return v;
+            }
+            catch { return ""; }
+        }
+
         private static string VersionFrom(string name)
         {
             Match amdNum = Regex.Match(name, @"v?\d+(?:\.\d+){1,3}-amd\.\d+", RegexOptions.IgnoreCase);
@@ -3581,7 +4020,30 @@ namespace GTA6Launcher
                     i = -1;
                 }
             }
-            return s.Length == 0 ? "—" : s;
+            return s;
+        }
+
+        private static string BaseVersion(string version)
+        {
+            string s = (version ?? "").Trim();
+            s = Regex.Replace(s, @"^\s*AMD\s+", "", RegexOptions.IgnoreCase);
+            s = Regex.Replace(s, @"[-_]amd(?:\.\d+)?$", "", RegexOptions.IgnoreCase);
+            return s.Trim();
+        }
+
+        private static string DisplayVersionLabel(string version, bool isAmd)
+        {
+            string s = BaseVersion(CleanDisplayVersion(version));
+            if (s.Length == 0 || s == "—") return "";
+            return isAmd ? "AMD " + s : s;
+        }
+
+        private static string DisplayUpdateLabel(UpdateInfo update, bool isAmd)
+        {
+            if (update == null) return "";
+            string s = DisplayVersionLabel(update.Version, isAmd || update.Amd);
+            if (update.Test && s.Length > 0) s += "（测试）";
+            return s;
         }
 
         private static string BuildText(string dir, string fallback)
@@ -3643,6 +4105,7 @@ namespace GTA6Launcher
             string versionLine = ReadFirstLine(Path.Combine(dir, "version.txt"));
             if (versionLine.Length > 0) return CompactBuild(versionLine);
 
+            string packageVersion = InstalledVersionFrom(dir, "");
             string buildLine = ReadFirstLine(Path.Combine(dir, "BUILD.txt"));
             string buildText = ReadAllTextSafe(Path.Combine(dir, "BUILD.txt"));
             if (buildText.Length == 0)
@@ -3658,8 +4121,10 @@ namespace GTA6Launcher
                 string dateText = date.Success ? date.Groups[1].Value : "";
                 if (dateText.Length > 0 || commitText.Length > 0)
                 {
-                    if (dateText.Length > 0 && commitText.Length > 0) return dateText + " · " + commitText;
-                    return dateText.Length > 0 ? dateText : "commit " + commitText;
+                    string detail = dateText.Length > 0 && commitText.Length > 0
+                        ? dateText + " · " + commitText
+                        : (dateText.Length > 0 ? dateText : "commit " + commitText);
+                    return packageVersion.Length > 0 ? packageVersion + " · " + detail : detail;
                 }
                 string compact = CompactBuild(buildLine);
                 if (compact.Length > 0 && compact.Length <= 60) return compact;
@@ -3675,7 +4140,7 @@ namespace GTA6Launcher
                 {
                     FileVersionInfo vi = FileVersionInfo.GetVersionInfo(exe);
                     string v = string.IsNullOrEmpty(vi.ProductVersion) ? vi.FileVersion : vi.ProductVersion;
-                    if (!string.IsNullOrEmpty(v)) return "v" + v.TrimStart('v', 'V');
+                    if (!string.IsNullOrEmpty(v) && !IsZeroVersion(v)) return "v" + v.TrimStart('v', 'V');
                 }
                 catch { }
             }
@@ -3725,7 +4190,10 @@ namespace GTA6Launcher
             string name = Path.GetFileName(dir);
             string family = FamilyFrom(name);
             string key = FamilyKeyOf(name);
-            UpdateInfo info = FindUpdate(family, key, VersionFrom(name), name);
+            string folderVersion = VersionFrom(name);
+            LayerScanInfo scan = ScanLayerGeneric(dir);
+            string installedVersion = InstalledVersionFrom(scan != null ? scan.Root : dir, folderVersion);
+            UpdateInfo info = FindUpdate(family, key, installedVersion, name);
             if (info == null) { Toast("本地仓库里没有比当前更高的版本。"); return; }
 
             string preflight = UpdatePreflightError(dir, info.PackagePath);
@@ -3738,16 +4206,17 @@ namespace GTA6Launcher
 
             string how = string.Equals(Path.GetExtension(info.PackagePath), ".exe", StringComparison.OrdinalIgnoreCase)
                 && key != "darner"
-                ? "做法是替换单文件启动程序，目录名改成新版本号；配置文件保留。"
-                : "做法是解压覆盖：新包文件写进当前目录，options.ini、game-dir.txt、bindings.ini 和 data/cache 保留，目录名改成新版本号。";
+                ? "做法是替换单文件启动程序；目录名只在原来是版本格式且这次升级时改数字，配置保留。"
+                : "做法是解压覆盖：新包文件写进当前目录，options.ini、game-dir.txt、bindings.ini 和 data/cache 保留；目录名只在原来是版本格式且这次升级时改数字。";
+            string targetLabel = info.Version + (info.Test ? "（测试）" : "");
             DialogResult r = MessageBox.Show(
-                "把 " + family + " 从 " + VersionFrom(name) + " 更新到 " + info.Version + "？\r\n\r\n" + how,
+                "把 " + family + " 从 " + installedVersion + " 更新到 " + targetLabel + "？\r\n\r\n" + how,
                 "GTA6 启动器", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (r != DialogResult.Yes) return;
 
             string package = info.PackagePath;
             string version = info.Version;
-            Toast("正在更新 " + family + " 到 " + version + "…");
+            Toast("正在更新 " + family + " 到 " + targetLabel + "…");
             Task.Run(delegate
             {
                 string result;
@@ -3787,15 +4256,16 @@ namespace GTA6Launcher
                 return;
             }
 
+            string targetLabel = info.Version + (info.Test ? "（测试）" : "");
             DialogResult r = MessageBox.Show(
-                "把单文件启动器 " + family + " 从 " + version + " 更新到 " + info.Version + "？\r\n\r\n"
+                "把单文件启动器 " + family + " 从 " + version + " 更新到 " + targetLabel + "？\r\n\r\n"
                 + "做法是替换 victory 根目录里的这个 exe；旧文件移入回收站。",
                 "GTA6 启动器", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (r != DialogResult.Yes) return;
 
             string package = info.PackagePath;
             string targetVersion = info.Version;
-            Toast("正在更新 " + family + " 到 " + targetVersion + "…");
+            Toast("正在更新 " + family + " 到 " + targetLabel + "…");
             Task.Run(delegate
             {
                 string result;
@@ -3856,10 +4326,9 @@ namespace GTA6Launcher
 
             string name = Path.GetFileName(dir);
             string installRoot = LayerBodyRoot(dir);
-            string suffix = "";
-            if (key == "larp-amd" && version.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) < 0) suffix = "-amd";
-            if (key == "larp-linux" && version.IndexOf("-linux", StringComparison.OrdinalIgnoreCase) < 0) suffix = "-linux";
-            string targetName = family + "-" + version + suffix;
+            // 不重建“项目名-版本”这种格式；只有原文件夹名里本来就有同格式的版本段，
+            // 才替换版本数字，其他文字和顺序原样保留。识别不出就继续用原名。
+            string targetName = FolderLabelFor(name, version);
             string target = Path.Combine(victoryRoot, targetName);
             string configTemp = Path.Combine(Path.GetTempPath(), "GTA6Launcher_cfg_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(configTemp);
@@ -4250,11 +4719,176 @@ namespace GTA6Launcher
             bool hidden = hideConsole && !forceVisible;
             ProcessStartInfo psi = new ProcessStartInfo("cmd.exe");
             psi.WorkingDirectory = workDir;
-            psi.UseShellExecute = !hidden;
-            psi.CreateNoWindow = hidden;
-            psi.WindowStyle = hidden ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
-            psi.Arguments = "/c \"\"" + cmdFile + "\"\"";
-            Process.Start(psi);
+            if (hidden)
+            {
+                // 先创建一个最小化的控制台再立刻隐藏它。这样窗口真实存在，
+                // 启动器退出时可以把它恢复出来交给用户自己关；CreateNoWindow
+                // 创建出来的进程没有可恢复的窗口。
+                psi.UseShellExecute = true;
+                psi.CreateNoWindow = false;
+                psi.WindowStyle = ProcessWindowStyle.Minimized;
+            }
+            else
+            {
+                psi.UseShellExecute = true;
+                psi.CreateNoWindow = false;
+                psi.WindowStyle = ProcessWindowStyle.Normal;
+            }
+            // 隐藏窗口时把 stdin 接到 nul：脚本末尾的 pause 会立即读到 EOF 退出，
+            // 不会留下一个看不见的 cmd 继续占着兼容层目录。
+            psi.Arguments = "/c \"\"" + cmdFile + "\"\"" + (hidden ? " <nul" : "");
+            Process p = Process.Start(psi);
+            if (hidden && p != null)
+            {
+                IntPtr hwnd = WaitForConsoleWindow(p, 1200);
+                if (hwnd != IntPtr.Zero) ShowWindow(hwnd, 0); // SW_HIDE
+                lock (launchWatches)
+                {
+                    launchWatches.Add(new LaunchWatch
+                    {
+                        CmdPid = p.Id,
+                        Started = DateTime.Now,
+                        ConsoleHwnd = hwnd
+                    });
+                }
+            }
+        }
+
+        private static IntPtr WaitForConsoleWindow(Process p, int timeoutMs)
+        {
+            DateTime end = DateTime.Now.AddMilliseconds(timeoutMs);
+            while (DateTime.Now < end)
+            {
+                try
+                {
+                    p.Refresh();
+                    if (p.HasExited) return IntPtr.Zero;
+                    IntPtr h = p.MainWindowHandle;
+                    if (h != IntPtr.Zero) return h;
+                }
+                catch { return IntPtr.Zero; }
+                System.Threading.Thread.Sleep(100);
+            }
+            try { return p.MainWindowHandle; } catch { return IntPtr.Zero; }
+        }
+
+        private void RevealHiddenConsoles()
+        {
+            lock (launchWatches)
+            {
+                for (int i = 0; i < launchWatches.Count; i++)
+                {
+                    LaunchWatch w = launchWatches[i];
+                    if (!IsPidRunning(w.CmdPid)) continue;
+                    IntPtr hwnd = w.ConsoleHwnd;
+                    if (hwnd == IntPtr.Zero)
+                    {
+                        try
+                        {
+                            using (Process p = Process.GetProcessById(w.CmdPid))
+                            {
+                                p.Refresh();
+                                hwnd = p.MainWindowHandle;
+                            }
+                        }
+                        catch { }
+                    }
+                    if (hwnd != IntPtr.Zero)
+                    {
+                        ShowWindow(hwnd, 5);  // SW_SHOW
+                        ShowWindow(hwnd, 9);  // SW_RESTORE
+                    }
+                }
+            }
+        }
+
+        private void CheckLaunchWatches()
+        {
+            lock (launchWatches)
+            {
+                if (launchWatches.Count == 0) return;
+                DateTime now = DateTime.Now;
+                for (int i = launchWatches.Count - 1; i >= 0; i--)
+                {
+                    LaunchWatch w = launchWatches[i];
+                    if (!IsPidRunning(w.CmdPid))
+                    {
+                        launchWatches.RemoveAt(i);
+                        continue;
+                    }
+                    if (w.GamePid == 0)
+                    {
+                        int gid = FindGameStartedAfter(w.Started);
+                        if (gid != 0) w.GamePid = gid;
+                        else if ((now - w.Started).TotalMinutes > 10)
+                        {
+                            // 隐藏启动十分钟还没看到游戏，说明它不是正常游戏启动链，
+                            // 不再保留这个隐藏 cmd，避免永久占着兼容层目录。
+                            KillProcessTree(w.CmdPid);
+                            launchWatches.RemoveAt(i);
+                        }
+                    }
+                    else if (!IsPidRunning(w.GamePid))
+                    {
+                        // 游戏已经退出（正常退出、崩溃或被强关）。先给脚本几秒钟
+                        // 自己收尾；如果它仍然卡着，再连带收掉 cmd 和它的子进程。
+                        if (w.GameEndedAt == default(DateTime)) w.GameEndedAt = now;
+                        else if ((now - w.GameEndedAt).TotalSeconds >= 4)
+                        {
+                            KillProcessTree(w.CmdPid);
+                            launchWatches.RemoveAt(i);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static bool IsPidRunning(int pid)
+        {
+            if (pid <= 0) return false;
+            try
+            {
+                using (Process p = Process.GetProcessById(pid))
+                    return !p.HasExited;
+            }
+            catch { return false; }
+        }
+
+        private static int FindGameStartedAfter(DateTime started)
+        {
+            try
+            {
+                Process[] ps = Process.GetProcessesByName("game_scarlett_master");
+                try
+                {
+                    for (int i = 0; i < ps.Length; i++)
+                    {
+                        try
+                        {
+                            if (ps[i].StartTime >= started.AddSeconds(-2)) return ps[i].Id;
+                        }
+                        catch { }
+                    }
+                }
+                finally
+                {
+                    for (int i = 0; i < ps.Length; i++) { try { ps[i].Dispose(); } catch { } }
+                }
+            }
+            catch { }
+            return 0;
+        }
+
+        private static void KillProcessTree(int pid)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo("taskkill.exe", "/PID " + pid + " /T /F");
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                Process.Start(psi);
+            }
+            catch { }
         }
 
         private void StartHiddenConsole(string exe, string workDir)
@@ -4437,47 +5071,18 @@ namespace GTA6Launcher
 
         private void SetRepoInterval(int seconds)
         {
-            if (seconds < 0) repoIntervalSeconds = -1;
-            else if (seconds == 0) repoIntervalSeconds = 0;
-            else repoIntervalSeconds = Math.Max(5, Math.Min(3600, seconds));
-
-            SaveRepoInterval();
-            ApplyRepoIntervalMode();
-            if (repoIntervalSeconds < 0) Toast("仓库监控已关闭。");
-            else if (repoIntervalSeconds == 0) Toast("仓库监控已切换为实时检测。");
-            else
-            {
-                string text = repoIntervalSeconds >= 60
-                    ? (repoIntervalSeconds / 60) + " 分钟"
-                    : repoIntervalSeconds + " 秒";
-                Toast("仓库监控已改为每 " + text + " 一次。");
-            }
+            // 兼容旧消息：仓库监控现在不再单独调速，统一跟随后台监控。
+            Toast("仓库监控已跟随后台监控，请在后台监控里调整扫描频率。");
             SendPaths();
         }
 
         private void ApplyRepoIntervalMode()
         {
-            if (repoIntervalSeconds < 0)
-            {
-                if (repoUpdateTimer != null) repoUpdateTimer.Stop();
-                StopRepoWatcher();
-                return;
-            }
-
-            if (repoIntervalSeconds == 0)
-            {
-                if (repoUpdateTimer != null) repoUpdateTimer.Stop();
-                StartRepoWatcher();
-                return;
-            }
-
-            StopRepoWatcher();
-            if (repoUpdateTimer != null)
-            {
-                repoUpdateTimer.Stop();
-                repoUpdateTimer.Interval = repoIntervalSeconds * 1000;
-                repoUpdateTimer.Start();
-            }
+            // 仓库监控已并到后台监控：不再单独按“仓库监控频率”起定时器。
+            // 只有后台监控选“实时”时，才同时监听仓库目录。
+            if (repoUpdateTimer != null) repoUpdateTimer.Stop();
+            if (intervalSeconds == 0) StartRepoWatcher();
+            else StopRepoWatcher();
         }
 
         private void StartRepoWatcher()
@@ -4513,7 +5118,7 @@ namespace GTA6Launcher
                 if (IsDisposed) return;
                 BeginInvoke(new Action(delegate
                 {
-                    if (repoIntervalSeconds != 0 || repoDebounce == null) return;
+                    if (intervalSeconds != 0 || repoDebounce == null) return;
                     repoDebounce.Stop();
                     repoDebounce.Start();
                 }));
@@ -4527,6 +5132,7 @@ namespace GTA6Launcher
             {
                 if (updateTimer != null) updateTimer.Stop();
                 StopWatchers();
+                StopRepoWatcher();
                 return;
             }
 
@@ -4534,10 +5140,12 @@ namespace GTA6Launcher
             {
                 if (updateTimer != null) updateTimer.Stop();
                 StartWatchers();
+                StartRepoWatcher();
                 return;
             }
 
             StopWatchers();
+            StopRepoWatcher();
             if (updateTimer != null)
             {
                 updateTimer.Stop();

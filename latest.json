@@ -1,6 +1,6 @@
 {
-  "version": "1.7",
-  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.7/launcher-v1.7.zip",
-  "sha256": "E3591C8841F2F9D206B11ECB83AF2922BEA2E9DCD881B0FF116CB4A3D4CD8596",
-  "notes": "Launcher V1.7 compatibility-layer update fix: before overwriting a build folder, the launcher now checks for directory locks, write access, package integrity and free space. If the folder is held by a game, configure script, cmd/PowerShell or another process, the update stops with a clear message before touching any file. Existing V1.7 features are unchanged.\n\nV1.7 UI fix: build subtitles now show the project name, only the F-key hotkeys, and the launch mode (seriaes X / seriaes S or direct launch); project names are not machine-translated and fallback names omit version numbers.\n\nV1.7 title fix: build titles now use the raw folder or file name, including its version; subtitles keep the cleaned project name and F-key/launch details."
+  "version": "1.8",
+  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8/launcher-v1.8.zip",
+  "sha256": "325F1959A98CFF8C9BBCCB40304F0540B073A3DA19059AB3187F72DB28106569",
+  "notes": "Launcher V1.8 release.\n\n- DropItLikeItsHot (larp-dilih) builds are recognized as a separate branch and are never matched against the LarpCity release line.\n- Older or duplicate builds in the same update line stay visible in the build list. Only the highest version in that line is checked for updates, so older builds no longer show a false new-version badge.\n- Menyoo DX12 is recognized as an installable tool and has its own MOO card. Tools placed in the 01-... install folder are treated as installable.\n- Mouse-wheel scrolling follows the list under the pointer: the build list and the Tools & Patches list scroll independently, and the page scrolls outside those lists. The build list keeps a stable height and scrolls when more builds are added.\n- The maximize button changes to a restore icon while the window is maximized and changes back when restored."
 }
