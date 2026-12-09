@@ -741,8 +741,18 @@ namespace GTA6Launcher
             catch { }
         }
 
+        private bool UsageOptedOut()
+        {
+            try
+            {
+                return File.Exists(Path.Combine(Boot.DataDir, "usage-optout.flag"));
+            }
+            catch { return false; }
+        }
+
         private void LoadUsage()
         {
+            if (UsageOptedOut()) return;
             try
             {
                 if (File.Exists(usageFile))
@@ -790,6 +800,7 @@ namespace GTA6Launcher
         {
             if (usageReportStarted) return;
             usageReportStarted = true;
+            if (UsageOptedOut()) return;
             string endpoint = (UsageReportUrl ?? "").Trim();
             if (endpoint.Length == 0) return;
 
