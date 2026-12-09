@@ -199,6 +199,7 @@ namespace GTA6Launcher
         private readonly string langFile;
         private readonly string settingsFile;
         private readonly string trackingFile;
+        private readonly string usageFile;
         private readonly string backgroundFile;
         private readonly string backgroundRoot;
         private string repoRoot;
@@ -228,8 +229,16 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.8.1";
+        private const string LauncherVersion = "1.8.2";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
+        // 部署 CloudBase 后把 usageReport 的 HTTPS 地址填在这里；留空时只本地计数，不上传。
+        private const string UsageReportUrl = "";
+        private string installId = "";
+        private long launchCount;
+        private long reportedLaunchCount;
+        private string lastReportAt = "";
+        private bool usageReportStarted;
+        private readonly object usageLock = new object();
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
         private string launcherLatestSha = "";
@@ -291,6 +300,7 @@ namespace GTA6Launcher
             langFile = Path.Combine(Boot.DataDir, "lang.txt");
             settingsFile = Path.Combine(Boot.DataDir, "settings.txt");
             trackingFile = Path.Combine(Boot.DataDir, "tracking.json");
+            usageFile = Path.Combine(Boot.DataDir, "usage.json");
             backgroundRoot = Path.Combine(Boot.DataDir, "assets");
             backgroundFile = Path.Combine(backgroundRoot, "background.jpg");
             repoRoot = @"D:\下载\源码仓库";
@@ -301,6 +311,7 @@ namespace GTA6Launcher
             LoadRepoInterval();
             LoadLang();
             LoadSettings();
+            LoadUsage();
 
             Text = uiLang == "en" ? "GTA6 Launcher" : "GTA6 启动器";
             BackColor = Color.FromArgb(7, 7, 12);
@@ -407,6 +418,7 @@ namespace GTA6Launcher
 
             ApplyIntervalMode();
             ApplyRepoIntervalMode();
+            ReportUsage();
         }
 
         private static string GameRootFromLayers(string layersRoot)
@@ -727,6 +739,102 @@ namespace GTA6Launcher
                     Encoding.UTF8);
             }
             catch { }
+        }
+
+        private void LoadUsage()
+        {
+            try
+            {
+                if (File.Exists(usageFile))
+                {
+                    Dictionary<string, object> data = json.Deserialize<Dictionary<string, object>>(File.ReadAllText(usageFile, Encoding.UTF8));
+                    if (data != null)
+                    {
+                        installId = Convert.ToString(data.ContainsKey("installId") ? data["installId"] : "");
+                        long.TryParse(Convert.ToString(data.ContainsKey("launchCount") ? data["launchCount"] : "0"), out launchCount);
+                        long.TryParse(Convert.ToString(data.ContainsKey("reportedLaunchCount") ? data["reportedLaunchCount"] : "0"), out reportedLaunchCount);
+                        lastReportAt = Convert.ToString(data.ContainsKey("lastReportAt") ? data["lastReportAt"] : "");
+                    }
+                }
+            }
+            catch { }
+
+            if (!Regex.IsMatch(installId ?? "", "^[a-f0-9]{32}$", RegexOptions.IgnoreCase))
+                installId = Guid.NewGuid().ToString("N");
+            if (launchCount < 0) launchCount = 0;
+            if (reportedLaunchCount < 0) reportedLaunchCount = 0;
+
+            launchCount++;
+            SaveUsage();
+        }
+
+        private void SaveUsage()
+        {
+            try
+            {
+                lock (usageLock)
+                {
+                    Directory.CreateDirectory(Boot.DataDir);
+                    Dictionary<string, object> data = new Dictionary<string, object>();
+                    data["installId"] = installId;
+                    data["launchCount"] = launchCount;
+                    data["reportedLaunchCount"] = reportedLaunchCount;
+                    data["lastReportAt"] = lastReportAt ?? "";
+                    File.WriteAllText(usageFile, json.Serialize(data), Encoding.UTF8);
+                }
+            }
+            catch { }
+        }
+
+        private void ReportUsage()
+        {
+            if (usageReportStarted) return;
+            usageReportStarted = true;
+            string endpoint = (UsageReportUrl ?? "").Trim();
+            if (endpoint.Length == 0) return;
+
+            long sendingLaunchCount = launchCount;
+            string sendingVersion = LauncherVersion;
+            string sendingLang = uiLang;
+            string sendingOs = Environment.OSVersion.VersionString;
+            Task.Run(delegate
+            {
+                try
+                {
+                    Dictionary<string, object> payload = new Dictionary<string, object>();
+                    payload["installId"] = installId;
+                    payload["launchCount"] = sendingLaunchCount;
+                    payload["version"] = sendingVersion;
+                    payload["lang"] = sendingLang;
+                    payload["os"] = sendingOs;
+
+                    JavaScriptSerializer serializer = new JavaScriptSerializer();
+                    byte[] body = Encoding.UTF8.GetBytes(serializer.Serialize(payload));
+                    HttpWebRequest request = (HttpWebRequest)WebRequest.Create(endpoint);
+                    request.Method = "POST";
+                    request.ContentType = "application/json; charset=utf-8";
+                    request.Accept = "application/json";
+                    request.UserAgent = "GTA6Launcher/" + LauncherVersion;
+                    request.Timeout = 5000;
+                    request.ReadWriteTimeout = 5000;
+                    request.KeepAlive = false;
+                    request.ContentLength = body.Length;
+                    using (Stream stream = request.GetRequestStream())
+                    {
+                        stream.Write(body, 0, body.Length);
+                    }
+                    using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+                    {
+                        if ((int)response.StatusCode >= 200 && (int)response.StatusCode < 300)
+                        {
+                            reportedLaunchCount = Math.Max(reportedLaunchCount, sendingLaunchCount);
+                            lastReportAt = DateTime.UtcNow.ToString("o");
+                            SaveUsage();
+                        }
+                    }
+                }
+                catch { }
+            });
         }
 
         private void SendSettings()
