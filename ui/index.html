@@ -249,6 +249,17 @@
     color:#cfcfda;font-size:10.5px;cursor:pointer;transition:.18s;
   }
   .icon-btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.025)),rgba(9,9,15,var(--surface-alpha));border-color:var(--line-strong)}
+  .build-list-wrap{position:relative;min-width:0}
+  .layer-sort-btn{
+    position:absolute;top:-28px;right:20px;z-index:4;
+    width:22px;height:22px;padding:0;border-radius:7px;
+    display:grid;place-items:center;
+    border:1px solid rgba(255,255,255,.13);
+    background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.016)),rgba(9,9,15,var(--surface-alpha));
+    color:#cfcfda;cursor:pointer;transition:.18s;
+  }
+  .layer-sort-btn:hover{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.026)),rgba(9,9,15,var(--surface-alpha));border-color:var(--line-strong);color:#fff}
+  .layer-sort-btn svg{width:14px;height:14px;display:block}
   .launcher-grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:16px;align-items:start}
   .build-list{display:grid;gap:8px;max-height:640px;overflow:auto;overscroll-behavior:contain;align-content:start;grid-auto-rows:max-content;padding-right:3px}
   .build-row{
@@ -1049,7 +1060,15 @@
           </div>
 
           <div class="launcher-grid">
-            <div class="build-list" id="buildList" aria-label="兼容层列表"></div>
+            <div class="build-list-wrap">
+              <div class="build-list" id="buildList" aria-label="兼容层列表"></div>
+              <button class="layer-sort-btn" id="layerSortToggle" type="button" aria-label="按组排序" title="按组排序，点击切换为字母排序">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 5h16M4 9h16M4 13h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <path d="M2 5v4M2 13v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+                </svg>
+              </button>
+            </div>
             <aside class="detail-panel" id="detailPanel" aria-label="构建详情"></aside>
           </div>
         </section>
@@ -1387,6 +1406,7 @@
   let savedCloseToTray = readBoolPref('gta6.launcher.closeToTray', true);
   let savedDesktopNotice = readBoolPref('gta6.launcher.desktopNotice', true);
   let savedRestoreSize = readBoolPref('gta6.launcher.restoreSize', true);
+  let savedLayerSort = 'group';
   let translationCache = {};
   try { translationCache = JSON.parse(localStorage.getItem('gta6.launcher.translations') || '{}') || {}; } catch (e) { translationCache = {}; }
   const translationPending = {};
@@ -1396,10 +1416,92 @@
     selected:'', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[], layerRoot:'', toolRoot:'',
     interval:30, repoInterval:30, repoRoot:'', showVersion:savedShowVersion, minimizeAfterLaunch:savedMinimizeAfterLaunch,
     barTheme:savedBarTheme, redDot:savedRedDot, hideConsole:savedHideConsole,
-    closeToTray:savedCloseToTray, desktopNotice:savedDesktopNotice, restoreSize:savedRestoreSize
+    closeToTray:savedCloseToTray, desktopNotice:savedDesktopNotice, restoreSize:savedRestoreSize,
+    layerSort:savedLayerSort
   };
   const $ = (sel, root=document) => root.querySelector(sel);
   const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  const LAYER_NAME_COLLATOR = new Intl.Collator('zh-CN', { numeric:true, sensitivity:'base' });
+  const LAYER_VERSION_COLLATOR = new Intl.Collator('en', { numeric:true, sensitivity:'base' });
+  function baseBuildName(b){
+    const raw = String((b && (b.title || b.displayName || b.folder || b.projectName || b.family)) || '').trim();
+    const stripped = raw.replace(/\s*[-_ ]*v?\d[\d.]*(?:[-_ ]?[a-z][\w.-]*)?$/i, '').trim();
+    return stripped || raw;
+  }
+  function layerGroup(b){
+    const key = String((b && b.familyKey) || '').toLowerCase();
+    if (key === 'by bogdy 6' || key === 'by-bogdy-6') return 'V';
+    const name = baseBuildName(b);
+    if (name.toLowerCase().startsWith('by bogdy')) return 'V';
+    for (let i = 0; i < name.length; i++) {
+      const c = name[i];
+      if (c >= 'A' && c <= 'Z') return c;
+      if (c >= 'a' && c <= 'z') return c.toUpperCase();
+      if (c > '\u007f') break;
+    }
+    return '#';
+  }
+  function layerGroupRank(group){
+    return ({ L:10, C:20, D:30, G:40, V:50, R:60, F:70, M:80, O:90, S:100 })[group] || 110;
+  }
+  function layerSublineRank(b){
+    const key = String((b && b.familyKey) || '').toLowerCase();
+    if (layerGroup(b) === 'D') {
+      const name = baseBuildName(b).toLowerCase();
+      if (name.startsWith('darner')) return 0;
+      if (name.startsWith('delusionfix')) return 1;
+      return 2;
+    }
+    if (layerGroup(b) === 'V') {
+      const name = baseBuildName(b).toLowerCase();
+      if (key === 'by bogdy 6' || key === 'by-bogdy-6'
+          || key.startsWith('victory') || name.startsWith('by bogdy') || name.startsWith('victory')) return 0;
+      return 1;
+    }
+    if (key === 'dilih' || key === 'nerr') return 1;
+    const name = baseBuildName(b).toLowerCase();
+    if (name.indexOf('larpcity-dilih') >= 0 || name.indexOf('cnf-larp-nerr') >= 0) return 1;
+    return 0;
+  }
+  function compareLayerName(a, b){
+    return LAYER_NAME_COLLATOR.compare(baseBuildName(a), baseBuildName(b));
+  }
+  function compareLayerVersion(a, b){
+    const va = String((a && a.version) || '');
+    const vb = String((b && b.version) || '');
+    return va === vb ? 0 : LAYER_VERSION_COLLATOR.compare(vb, va);
+  }
+  function compareLayerSort(a, b, mode){
+    if (mode === 'alpha') {
+      const byName = compareLayerName(a, b);
+      if (byName) return byName;
+      const byVersion = compareLayerVersion(a, b);
+      if (byVersion) return byVersion;
+      return LAYER_NAME_COLLATOR.compare(String((a && a.title) || ''), String((b && b.title) || ''));
+    }
+    const ga = layerGroup(a);
+    const gb = layerGroup(b);
+    const ra = layerGroupRank(ga);
+    const rb = layerGroupRank(gb);
+    if (ra !== rb) return ra - rb;
+    const sa = layerSublineRank(a);
+    const sb = layerSublineRank(b);
+    if (sa !== sb) return sa - sb;
+    if (ra === 110) {
+      const byName = compareLayerName(a, b);
+      if (byName) return byName;
+    }
+    const byVersion = compareLayerVersion(a, b);
+    if (byVersion) return byVersion;
+    const byName = compareLayerName(a, b);
+    if (byName) return byName;
+    return LAYER_NAME_COLLATOR.compare(String((a && a.title) || ''), String((b && b.title) || ''));
+  }
+  function sortBuilds(list, mode){
+    return (Array.isArray(list) ? list.slice() : []).sort((a, b) => compareLayerSort(a, b, mode));
+  }
+  builds = sortBuilds(builds, state.layerSort);
 
   const BAR_THEMES = {
     default: { color:'rgba(33,33,46,.8)', label:'默认', labelEn:'Default' },
@@ -1645,7 +1747,7 @@
 
   window.setLayers = function(list){
     if (!Array.isArray(list)) return;
-    builds = list;
+    builds = sortBuilds(list, state.layerSort);
     if (!builds.some(b => b.id === state.selected)) {
       const last = builds.find(b => b.lastUsed);
       state.selected = last ? last.id : (builds.length ? builds[0].id : '');
@@ -1659,6 +1761,35 @@
     renderToolsView();
     ensureDynamicTranslations();
   };
+
+  const SORT_ICON_ALPHA = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 5h16M4 9h13M4 13h9M4 17h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>`;
+  const SORT_ICON_GROUP = `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 5h16M4 9h16M4 13h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M2 5v4M2 13v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
+  </svg>`;
+
+  function updateLayerSortToggle(){
+    const btn = $('#layerSortToggle');
+    if (!btn) return;
+    const alpha = state.layerSort === 'alpha';
+    btn.innerHTML = alpha ? SORT_ICON_ALPHA : SORT_ICON_GROUP;
+    btn.title = alpha ? L('字母排序，点击切换为按组排序', 'Alphabetical sorting; click for group sorting') : L('按组排序，点击切换为字母排序', 'Group sorting; click for alphabetical sorting');
+    btn.setAttribute('aria-label', btn.title);
+    btn.setAttribute('aria-pressed', alpha ? 'false' : 'true');
+    btn.dataset.mode = state.layerSort;
+  }
+
+  function setLayerSort(mode){
+    state.layerSort = mode === 'group' ? 'group' : 'alpha';
+    hostPost({cmd:'setLayerSort', value:state.layerSort});
+    builds = sortBuilds(builds, state.layerSort);
+    updateLayerSortToggle();
+    renderBuildList();
+    renderVersions();
+    ensureDynamicTranslations();
+  }
 
   window.setWindowSize = function(w, h, defaultW, defaultH){
     const wi = $('#winW');
@@ -1702,6 +1833,11 @@
     if (typeof data.minimizeAfterLaunch === 'boolean') state.minimizeAfterLaunch = data.minimizeAfterLaunch;
     if (typeof data.redDot === 'boolean') state.redDot = data.redDot;
     if (typeof data.barTheme === 'string') applyBarTheme(data.barTheme, false);
+    if ((data.layerSort === 'alpha' || data.layerSort === 'group') && state.layerSort !== data.layerSort) {
+      state.layerSort = data.layerSort;
+      builds = sortBuilds(builds, state.layerSort);
+    }
+    updateLayerSortToggle();
     paintSwitch('hideConsoleSwitch', state.hideConsole);
     paintSwitch('closeToTraySwitch', state.closeToTray);
     paintSwitch('desktopNoticeSwitch', state.desktopNotice);
@@ -2370,6 +2506,11 @@
     }
   });
 
+  // 排序切换：字母排序 / 按组排序
+  $('#layerSortToggle').addEventListener('click', () => {
+    setLayerSort(state.layerSort === 'alpha' ? 'group' : 'alpha');
+  });
+
   // 设置开关：除界面语言、版本号外，启动行为同步给启动器本体
   function bindSettingsSwitch(id, key, hostKey, zhLabel, enLabel){
     const el = document.getElementById(id);
@@ -2562,6 +2703,12 @@
     "从 victory 目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。": "Reads builds from the victory folder. Pick one to launch its branch; tools mount by compatibility and never touch the game files.",
     "搜索构建 / 版本": "Search builds / versions",
     "重新扫描": "Rescan",
+    "字母排序": "Alphabetical",
+    "按组排序": "By group",
+    "字母排序，点击切换为按组排序": "Alphabetical; click for group sorting",
+    "按组排序，点击切换为字母排序": "Group sorting; click for alphabetical sorting",
+    "切换为按组排序": "Switch to group",
+    "切换为字母排序": "Switch to A-Z",
     "启动器会扫描工具目录，能识别的直接列出来；需要手动注入的放在下面，只代开，不替你点注入。": "The launcher scans the tools folder and lists what it recognises. Manual injectors sit below; the launcher only opens them, never injects for you.",
     "可安装工具": "Installable tools",
     "可安装": "Installable",
@@ -2940,6 +3087,7 @@
     var langGroup = document.querySelector('.lang-switch');
     if (langGroup) langGroup.setAttribute('aria-label', L('界面语言', 'Interface language'));
     updateLayerHint();
+    if (typeof updateLayerSortToggle === 'function') updateLayerSortToggle();
     var searchBox = $('#searchInput');
     if (searchBox) searchBox.placeholder = i18nLang === "en" ? "Search builds / versions" : "搜索构建 / 版本";
     i18nPaintSwitch();

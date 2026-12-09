@@ -219,6 +219,7 @@ namespace GTA6Launcher
         private bool minimizeAfterLaunch = false;
         private bool redDot = true;
         private string barTheme = "default";
+        private string layerSort = "group";
         private bool forceExit;
         private bool backgroundHostReady;
         private FileSystemWatcher layersWatcher;
@@ -700,6 +701,7 @@ namespace GTA6Launcher
                     else if (key == "minimizeafterlaunch") minimizeAfterLaunch = on;
                     else if (key == "reddot") redDot = on;
                     else if (key == "bartheme" && (raw == "default" || raw == "blue" || raw == "wine")) barTheme = raw;
+                    else if (key == "layersort" && (raw == "alpha" || raw == "group")) layerSort = raw;
                 }
             }
             catch { }
@@ -718,7 +720,8 @@ namespace GTA6Launcher
                     "showVersion=" + (showVersion ? "1" : "0") + "\r\n" +
                     "minimizeAfterLaunch=" + (minimizeAfterLaunch ? "1" : "0") + "\r\n" +
                     "redDot=" + (redDot ? "1" : "0") + "\r\n" +
-                    "barTheme=" + barTheme + "\r\n",
+                    "barTheme=" + barTheme + "\r\n" +
+                    "layerSort=" + layerSort + "\r\n",
                     Encoding.UTF8);
             }
             catch { }
@@ -739,6 +742,7 @@ namespace GTA6Launcher
                 msg["minimizeAfterLaunch"] = minimizeAfterLaunch;
                 msg["redDot"] = redDot;
                 msg["barTheme"] = barTheme;
+                msg["layerSort"] = layerSort;
                 web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
             }
             catch { }
@@ -766,6 +770,15 @@ namespace GTA6Launcher
             string next = (name ?? "").Trim().ToLowerInvariant();
             if (next != "default" && next != "blue" && next != "wine") return;
             barTheme = next;
+            SaveSettings();
+            SendSettings();
+        }
+
+        private void SetLayerSort(string value)
+        {
+            string next = (value ?? "").Trim().ToLowerInvariant();
+            if (next != "alpha" && next != "group") return;
+            layerSort = next;
             SaveSettings();
             SendSettings();
         }
@@ -1115,6 +1128,11 @@ namespace GTA6Launcher
                     SetTheme(msg.ContainsKey("value") ? Convert.ToString(msg["value"]) : "");
                     return;
                 }
+                if (cmd == "setLayerSort")
+                {
+                    SetLayerSort(msg.ContainsKey("value") ? Convert.ToString(msg["value"]) : "");
+                    return;
+                }
                 if (cmd == "setInterval")
                 {
                     int seconds = msg.ContainsKey("seconds") ? Convert.ToInt32(msg["seconds"]) : intervalSeconds;
@@ -1328,9 +1346,18 @@ namespace GTA6Launcher
             SuppressDuplicateUpdates(list);
             list.Sort(delegate(Dictionary<string, object> a, Dictionary<string, object> b)
             {
-                int oa = FamilyOrder(Convert.ToString(a["family"]));
-                int ob = FamilyOrder(Convert.ToString(b["family"]));
+                int oa = GroupOrder(LayerGroup(a));
+                int ob = GroupOrder(LayerGroup(b));
                 if (oa != ob) return oa.CompareTo(ob);
+                int sa = SublineOrder(a);
+                int sb = SublineOrder(b);
+                if (sa != sb) return sa.CompareTo(sb);
+                // 没进固定字母组的零散项目排在最后，再按项目名 A-Z / 中文拼音排。
+                if (oa == 110)
+                {
+                    int n = LayerNameComparer.Compare(LayerSortName(a), LayerSortName(b));
+                    if (n != 0) return n;
+                }
                 int c = string.Compare(Convert.ToString(b["version"]), Convert.ToString(a["version"]),
                     StringComparison.OrdinalIgnoreCase);
                 if (c != 0) return c;
@@ -1426,7 +1453,6 @@ namespace GTA6Launcher
             string launchText = launchXs ? "seriaes X / seriaes S" : "直接启动";
             string desc = projectName + (keys.Length > 0 ? " · " + keys : "") + " · " + launchText;
 
-            bool isDarner = key == "darner";
             bool known = IsKnownFamilyKey(key);
             string tag = Tag(key);
             if (tag == "兼容层") tag = family;
@@ -1441,7 +1467,7 @@ namespace GTA6Launcher
             layer["displayName"] = known ? name : family;
             layer["family"] = family;
             layer["familyKey"] = key;
-            layer["badge"] = Badge(family);
+            layer["badge"] = Badge(family, key, known ? name : family);
             layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
             layer["version"] = DisplayVersionLabel(version, isAmd);
             layer["exactVersion"] = BuildExact(dir, shownVersion);
@@ -1450,8 +1476,8 @@ namespace GTA6Launcher
             layer["hotkeysText"] = keys;
             layer["launchXs"] = launchXs;
             layer["tag"] = tag;
-            layer["status"] = isDarner ? "测试" : "就绪";
-            layer["statusKey"] = isDarner ? "test" : "ready";
+            layer["status"] = "就绪";
+            layer["statusKey"] = "ready";
             layer["accent"] = accent;
             layer["build"] = BuildExact(dir, shownVersion);
             layer["buildDetail"] = BuildText(dir, name);
@@ -1592,7 +1618,7 @@ namespace GTA6Launcher
             layer["displayName"] = known ? name : family;
             layer["family"] = family;
             layer["familyKey"] = key;
-            layer["badge"] = Badge(family);
+            layer["badge"] = Badge(family, key, known ? name : family);
             layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
             layer["version"] = DisplayVersionLabel(version, isAmd);
             layer["exactVersion"] = shownVersion;
@@ -3039,7 +3065,6 @@ namespace GTA6Launcher
             if (key == "cnf") return "CNF 整合";
             if (key == "nerr") return "GUI 启动器";
             if (key == "delusion") return "画质修正";
-            if (key == "darner") return "测试版";
             if (key == "gimzzy") return "自带菜单";
             if (key == "foxhound") return "Foxhound";
             if (key == "oceandrive") return "OceanDrive";
@@ -3083,17 +3108,19 @@ namespace GTA6Launcher
             return palette[(int)(h % (uint)palette.Length)];
         }
 
-        private static string Badge(string family)
+        private static string Badge(string family, string key, string displayName)
         {
-            if (family.StartsWith("CNF-Larp-Nerr")) return "N";
+            if (key == "dilih" || (!string.IsNullOrEmpty(displayName) && displayName.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase))) return "LC";
+            if (key == "nerr" || family.StartsWith("CNF-Larp-Nerr")) return "CNF";
             if (family.StartsWith("CNF-Larp")) return "CNF";
             if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "LC";
             if (family.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase)) return "DLH";
             if (family.StartsWith("LARP")) return "L";
             if (family.StartsWith("DelusionFix")) return "DF";
+            if (family.StartsWith("Delusion", StringComparison.OrdinalIgnoreCase)) return "DL";
             if (family.StartsWith("Darner")) return "D";
             if (family.StartsWith("Gimzzy")) return "G";
-            if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return "FH";
+            if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return "FX";
             if (family.StartsWith("OceanDrive", StringComparison.OrdinalIgnoreCase)) return "OD";
             if (family.StartsWith("Vertex", StringComparison.OrdinalIgnoreCase)) return "VX";
             if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return "RV";
@@ -3102,24 +3129,111 @@ namespace GTA6Launcher
             if (family.StartsWith("VILauncher", StringComparison.OrdinalIgnoreCase)) return "VL";
             if (family.StartsWith("BY BOGDY", StringComparison.OrdinalIgnoreCase)) return "BG";
             if (family.StartsWith("VIctory-Hydra", StringComparison.OrdinalIgnoreCase)) return "VH";
-            return family.Length > 2 ? family.Substring(0, 2) : family;
+            return DefaultBadge(family);
         }
 
-        private static int FamilyOrder(string family)
+        private static string DefaultBadge(string family)
         {
-            if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return 35;
-            if (family.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase)) return 36;
-            if (family.StartsWith("LARP")) return 10;
-            if (family.StartsWith("CNF-Larp-Nerr")) return 20;
-            if (family.StartsWith("CNF-Larp")) return 30;
-            if (family.StartsWith("DelusionFix")) return 40;
-            if (family.StartsWith("Darner")) return 50;
-            if (family.StartsWith("Gimzzy")) return 60;
-            if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return 70;
-            if (family.StartsWith("OceanDrive", StringComparison.OrdinalIgnoreCase)) return 75;
-            if (family.StartsWith("Vertex", StringComparison.OrdinalIgnoreCase)) return 80;
-            if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return 90;
-            return 95;
+            string name = (family ?? "").Trim();
+            if (name.Length == 0) return "";
+            char first = name[0];
+            bool firstLetter = (first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z');
+            if (!firstLetter)
+                return name.Length > 2 ? name.Substring(0, 2) : name;
+
+            // 英文默认取首字母，再跳过第二个字母，优先找后面的大写字母；
+            // 没有大写字母时退回第三个字符，保持和 Foxhound → FX 一致的规则。
+            for (int i = 2; i < name.Length; i++)
+            {
+                char c = name[i];
+                if (c >= 'A' && c <= 'Z')
+                    return char.ToUpperInvariant(first).ToString() + c;
+            }
+            for (int i = 2; i < name.Length; i++)
+            {
+                char c = name[i];
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))
+                    return char.ToUpperInvariant(first).ToString() + char.ToUpperInvariant(c);
+            }
+            return char.ToUpperInvariant(first).ToString();
+        }
+
+        private static readonly StringComparer LayerNameComparer =
+            StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("zh-CN"), true);
+
+        private static string LayerSortName(Dictionary<string, object> layer)
+        {
+            string name = Convert.ToString(layer["family"]);
+            if (string.IsNullOrEmpty(name)) name = Convert.ToString(layer["folder"]);
+            if (string.IsNullOrEmpty(name)) name = Convert.ToString(layer["displayName"]);
+            return name ?? "";
+        }
+
+        private static string LayerGroup(Dictionary<string, object> layer)
+        {
+            string key = Convert.ToString(layer["familyKey"]);
+            if (key == "by bogdy 6" || key == "by-bogdy-6") return "V";
+            if (key == "dilih") return "L";
+            if (key == "nerr" || key == "cnf") return "C";
+            string name = Convert.ToString(layer["displayName"]);
+            if (string.IsNullOrEmpty(name)) name = Convert.ToString(layer["family"]);
+            if (string.IsNullOrEmpty(name)) name = Convert.ToString(layer["folder"]);
+            name = (name ?? "").TrimStart();
+            for (int i = 0; i < name.Length; i++)
+            {
+                char c = name[i];
+                if (c >= 'a' && c <= 'z') return ((char)(c - 'a' + 'A')).ToString();
+                if (c >= 'A' && c <= 'Z') return c.ToString();
+                if (c > 127) break;
+            }
+            return "#";
+        }
+
+        private static int SublineOrder(Dictionary<string, object> layer)
+        {
+            string key = Convert.ToString(layer["familyKey"]);
+            string family = Convert.ToString(layer["family"]);
+            string displayName = Convert.ToString(layer["displayName"]);
+            if (LayerGroup(layer) == "D")
+            {
+                if (family.StartsWith("Darner", StringComparison.OrdinalIgnoreCase)
+                    || displayName.StartsWith("Darner", StringComparison.OrdinalIgnoreCase)) return 0;
+                if (family.StartsWith("DelusionFix", StringComparison.OrdinalIgnoreCase)
+                    || displayName.StartsWith("DelusionFix", StringComparison.OrdinalIgnoreCase)) return 1;
+                return 2;
+            }
+            if (LayerGroup(layer) == "V")
+            {
+                if (key == "by bogdy 6" || key == "by-bogdy-6"
+                    || key.StartsWith("victory", StringComparison.OrdinalIgnoreCase)) return 0;
+                return 1;
+            }
+            if (key == "dilih" || key == "nerr") return 1;
+            string name = Convert.ToString(layer["displayName"]);
+            if (string.IsNullOrEmpty(name)) name = Convert.ToString(layer["folder"]);
+            name = (name ?? "").ToLowerInvariant();
+            if (name.IndexOf("larpcity-dilih", StringComparison.Ordinal) >= 0
+                || name.IndexOf("cnf-larp-nerr", StringComparison.Ordinal) >= 0) return 1;
+            return 0;
+        }
+
+        private static int GroupOrder(string group)
+        {
+            // 组只是固定排序位置；字母组成员按项目名首字母自动归入。
+            switch (group)
+            {
+                case "L": return 10;
+                case "C": return 20;
+                case "D": return 30;
+                case "G": return 40;
+                case "V": return 50;
+                case "R": return 60;
+                case "F": return 70;
+                case "M": return 80;
+                case "O": return 90;
+                case "S": return 100;
+                default: return 110;
+            }
         }
 
         private static string FamilyKey(string family)
