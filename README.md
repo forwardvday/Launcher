@@ -29,7 +29,7 @@ Fixed:
 - The address field accepts any text, saves it as entered, and opens it with the default browser.
 - Addresses are no longer translated when the interface language changes.
 - The delete confirmation now uses the same language as the entry list.
-- Hotkeys are no longer read from unrelated package scripts.
+- Hotkeys for known builds are now read from the built-in list first; builds without a built-in list still read hotkeys from their own package files.
 
 ## Features
 
