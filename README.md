@@ -15,11 +15,10 @@ The package contains:
 
 Updated:
 
-- In-game hotkeys for all 16 installed builds are now complete and corrected. ReVIctory, VILauncher, Mandy, sixmoon, Gimzzy and LarpCity-dilih now show the right keys.
+- The built-in in-game hotkey list for supported builds is now complete and corrected. ReVIctory, VILauncher, Mandy, sixmoon, Gimzzy and LarpCity-dilih now show the right keys.
 - Hotkeys are displayed from left to right in number order, F1 through F12.
 - Tools & Patches keeps tool and folder names unchanged. Only descriptions are translated, and the language follows the interface.
 - Project and MOD tracking follows the interface language. Chinese stays Chinese in the Chinese launcher; Chinese text is translated only in the English launcher. Addresses are never translated.
-- The repository monitor now downloads new test builds together with stable builds. A test build is kept only while it is newer than the stable version and is removed after the stable version catches up.
 - The update prompt now states that configuration, saves and cache are kept.
 
 Fixed:
