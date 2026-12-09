@@ -225,6 +225,7 @@
   .eyebrow{font-size:9px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--pink)}
   h1{font-size:23px;line-height:1.15;letter-spacing:-.025em;margin:3px 0 6px;font-weight:750}
   .page-head p{margin:0;font-size:11.5px;line-height:1.55;color:var(--muted);max-width:540px}
+  #layersHint{white-space:pre-line}
   .head-actions{display:flex;align-items:center;gap:7px;padding-top:2px;flex-shrink:0}
   .search{
     height:34px;display:flex;align-items:center;gap:7px;
@@ -570,6 +571,49 @@
   .setting-copy{min-width:0}
   .setting-copy strong{display:block;font-size:10.5px;font-weight:500}
   .setting-copy small{display:block;font-size:9px;line-height:1.45;color:var(--dim);margin-top:3px}
+  .tracking-stack{display:flex;flex-direction:column;gap:11px;margin-top:11px}
+  .tracking-card{padding:15px;border-radius:15px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(33,33,46,.8),rgba(18,18,28,.7))}
+  .tracking-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:5px}
+  .tracking-head h3{margin:0;font-size:15.5px;letter-spacing:.01em}
+  .tracking-head small{font-size:12.5px;color:var(--dim);text-align:right}
+  .tracking-list{display:flex;flex-direction:column}
+  .tracking-cols{display:grid;grid-template-columns:180px 270px minmax(0,1fr);gap:22px;padding:3px 34px 8px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .tracking-item{position:relative;display:grid;grid-template-columns:180px 270px minmax(0,1fr);align-items:center;gap:22px;padding:12px 34px 12px 0;border-bottom:1px solid rgba(255,255,255,.055)}
+  .tracking-item:last-child{border-bottom:0}
+  .tracking-name{min-width:0}
+  .tracking-name strong{display:block;font-size:14px;font-weight:500;color:#e8e8f0;line-height:1.45}
+  .tracking-desc{min-width:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+  .tracking-url{min-width:0;padding:0;border:0;background:none;color:var(--cyan);font:inherit;font-size:14px;line-height:1.5;text-align:left;cursor:pointer;overflow-wrap:anywhere;word-break:break-all}
+  .tracking-url:hover{color:#b7f7ff;text-decoration:underline}
+  .tracking-del{position:absolute;right:0;top:50%;transform:translateY(-50%);width:20px;height:20px;padding:0;border:1px solid transparent;border-radius:50%;background:transparent;color:var(--dim);font:inherit;font-size:17px;line-height:17px;text-align:center;cursor:pointer;opacity:.55}
+  .tracking-del:hover{opacity:1;color:#ffb7c4;border-color:rgba(255,120,145,.35);background:rgba(255,120,145,.08)}
+  .tracking-empty{padding:18px 0 10px;color:var(--dim);font-size:12.5px;text-align:center}
+  .tracking-actions{display:flex;justify-content:center;margin-top:10px}
+  .tracking-add{width:100%;height:34px;border-radius:8px;border:1px dashed rgba(120,210,235,.3);background:rgba(120,210,235,.035);color:var(--cyan);font:inherit;font-size:13px;letter-spacing:.04em;cursor:pointer}
+  .tracking-add:hover{border-color:rgba(120,210,235,.6);background:rgba(120,210,235,.08)}
+  .tracking-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(5,8,14,.68);backdrop-filter:blur(5px)}
+  .tracking-modal[hidden]{display:none}
+  .tracking-dialog{width:min(430px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;padding:18px;border:1px solid rgba(255,255,255,.1);border-radius:15px;background:linear-gradient(180deg,#202331,#141722);box-shadow:0 22px 70px rgba(0,0,0,.5)}
+  .tracking-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px;cursor:move;touch-action:none;user-select:none}
+  .tracking-dialog-head h2{margin:0;font-size:15px;font-weight:600}
+  .tracking-dialog-close{width:24px;height:24px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dim);font:inherit;font-size:20px;line-height:20px;cursor:pointer}
+  .tracking-dialog-close:hover{color:#ffb7c4;background:rgba(255,120,145,.08)}
+  .tracking-delete-body{padding:12px;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:rgba(8,10,16,.42);display:flex;flex-direction:column;gap:7px}
+  .tracking-delete-name{font-size:14px;font-weight:600;color:#f0f2f8;line-height:1.45;overflow-wrap:anywhere}
+  .tracking-delete-desc{font-size:12.5px;line-height:1.55;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+  .tracking-delete-url{font-size:12.5px;line-height:1.5;color:var(--cyan);overflow-wrap:anywhere;word-break:break-all}
+  .tracking-field{display:block;margin-top:11px}
+  .tracking-field span{display:block;margin-bottom:5px;color:var(--muted);font-size:12.5px}
+  .tracking-field input,.tracking-field textarea{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid rgba(255,255,255,.11);border-radius:8px;background:rgba(255,255,255,.035);color:#e8e8f0;font:inherit;font-size:13px;line-height:1.45;outline:none}
+  .tracking-field textarea{resize:vertical;min-height:62px}
+  .tracking-field input:focus,.tracking-field textarea:focus{border-color:rgba(120,210,235,.5);box-shadow:0 0 0 2px rgba(120,210,235,.1)}
+  .tracking-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:17px}
+  .tracking-dialog-actions button{height:32px;padding:0 16px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#dfe4ed;font:inherit;font-size:13px;cursor:pointer}
+  .tracking-dialog-actions button:hover{background:rgba(255,255,255,.09)}
+  .tracking-dialog-actions .primary{border-color:rgba(120,210,235,.45);background:rgba(120,210,235,.14);color:#d9fbff}
+  .tracking-dialog-actions .primary:hover{background:rgba(120,210,235,.22)}
+  .tracking-dialog-actions .danger{border-color:rgba(255,120,145,.42);background:rgba(255,120,145,.12);color:#ffd9e1}
+  .tracking-dialog-actions .danger:hover{background:rgba(255,120,145,.2)}
   .follow-state{
     display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;
     height:24px;padding:0 8px;border-radius:5px;border:1px solid transparent;
@@ -770,6 +814,8 @@
     .detail-panel{max-height:none}
     .build-list{max-height:340px}
     .settings-grid{grid-template-columns:1fr}
+    .tracking-cols{display:none}
+    .tracking-item{grid-template-columns:1fr;gap:4px}
     .version-row{grid-template-columns:130px minmax(0,1fr) 90px}
     .head-actions .search{display:none}
   }
@@ -985,7 +1031,7 @@
         <span class="status-pill" id="monitorPill"><i class="pulse"></i>监控运行中</span>
       </div>
       <div class="top-actions">
-        <span class="version-chip" id="launcherVersion">v1.3</span>
+        <span class="version-chip" id="launcherVersion">v1.8.1</span>
         <button class="top-btn" id="checkUpdate">检查更新</button>
         <div class="win-controls" aria-label="窗口控制">
           <button id="winMin" type="button" title="最小化" aria-label="最小化">
@@ -1048,7 +1094,8 @@
             <div>
               <div class="eyebrow">Build Selector</div>
               <h1>选择兼容层</h1>
-              <p id="layersHint">从当前兼容层目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。</p>
+              <p id="layersHint">从当前兼容层目录读取版本，选中后启动对应分支；
+工具与补丁只做展示，需自行安装，不写进游戏本体。</p>
             </div>
             <div class="head-actions">
               <label class="search">
@@ -1101,7 +1148,7 @@
           </div>
           <div class="timeline" id="versionTimeline"></div>
           <div class="notice-card">
-            <strong>命名规则：</strong>有语义版本的只写版本号（如 v2.0、v1.4.0）；只有 build 号的上游保留官方编号（如 2026.12.6.5、v2026.12.05.01-test）。启动器会用精确 build 判断是否更新。
+            <strong>命名规则：</strong> 有语义版本的只写版本号（如 v2.0、v1.4.0）；只有 build 号的上游保留官方编号（如 2026.12.6.5、v2026.12.05.01-test）。启动器会用精确 build 判断是否更新。
           </div>
         </section>
 
@@ -1230,6 +1277,36 @@
               </div>
             </div>
           </div>
+
+          <div class="tracking-stack">
+            <div class="tracking-card">
+              <div class="tracking-head">
+                <h3>项目跟踪</h3>
+                <small>点击地址用默认浏览器打开</small>
+              </div>
+              <div class="tracking-list">
+                <div class="tracking-cols"><span>项目名称</span><span>说明</span><span>地址</span></div>
+                <div id="projectTrackingRows"></div>
+              </div>
+              <div class="tracking-actions">
+                <button class="tracking-add" id="addProjectTracking" type="button">＋ 添加地址</button>
+              </div>
+            </div>
+
+            <div class="tracking-card">
+              <div class="tracking-head">
+                <h3>MOD 跟踪</h3>
+                <small>点击地址用默认浏览器打开</small>
+              </div>
+              <div class="tracking-list">
+                <div class="tracking-cols"><span>MOD 名称</span><span>说明</span><span>地址</span></div>
+                <div id="modTrackingRows"></div>
+              </div>
+              <div class="tracking-actions">
+                <button class="tracking-add" id="addModTracking" type="button">＋ 添加地址</button>
+              </div>
+            </div>
+          </div>
         </section>
       </main>
     </div>
@@ -1252,7 +1329,315 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<div class="tracking-modal" id="trackingModal" hidden>
+  <div class="tracking-dialog" role="dialog" aria-modal="true" aria-labelledby="trackingModalTitle">
+    <div class="tracking-dialog-head">
+      <h2 id="trackingModalTitle">添加项目跟踪</h2>
+      <button class="tracking-dialog-close" id="trackingModalClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <label class="tracking-field">
+      <span id="trackingFieldNameLabel">项目名称</span>
+      <input id="trackingFieldName" type="text" maxlength="120" autocomplete="off">
+    </label>
+    <label class="tracking-field">
+      <span id="trackingFieldDescLabel">说明</span>
+      <textarea id="trackingFieldDesc" maxlength="300" rows="2"></textarea>
+    </label>
+    <label class="tracking-field">
+      <span id="trackingFieldUrlLabel">地址</span>
+      <input id="trackingFieldUrl" type="text" maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://">
+    </label>
+    <div class="tracking-dialog-actions">
+      <button id="trackingModalCancel" type="button">取消</button>
+      <button class="primary" id="trackingModalSubmit" type="button">添加</button>
+    </div>
+  </div>
+</div>
+
+<div class="tracking-modal" id="trackingDeleteModal" hidden>
+  <div class="tracking-dialog" role="dialog" aria-modal="true" aria-labelledby="trackingDeleteTitle">
+    <div class="tracking-dialog-head">
+      <h2 id="trackingDeleteTitle">是否删除此页面内容？</h2>
+      <button class="tracking-dialog-close" id="trackingDeleteClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="tracking-delete-body" id="trackingDeleteBody"></div>
+    <div class="tracking-dialog-actions">
+      <button id="trackingDeleteCancel" type="button">取消</button>
+      <button class="danger" id="trackingDeleteConfirm" type="button">删除</button>
+    </div>
+  </div>
+</div>
+
 <script>
+/* tiny-pinyin v1.3.2 — MIT — https://github.com/creeperyang/pinyin */
+(function(global){
+  var modules = {};
+  var cache = {};
+  function norm(name){ return String(name).replace(/^\.\//,'').replace(/\.js$/,''); }
+  function require(name){
+    name = norm(name);
+    if (cache[name]) return cache[name].exports;
+    if (!modules[name]) throw new Error('module not found: ' + name);
+    var module = { exports: {} };
+    cache[name] = module;
+    modules[name](module, module.exports, require);
+    return module.exports;
+  }
+modules["dict"] = function(module, exports, require){
+/**
+ * Source: <https://android.googlesource.com/platform/packages/providers/ContactsProvider/+/0c49720fb3d58e346739c2ccd56ed2b739249e07/src/com/android/providers/contacts/HanziToPinyin.java>
+ * Updated by creeper
+ */
+'use strict';
+
+var UNIHANS = ['\u963F', '\u54CE', '\u5B89', '\u80AE', '\u51F9', '\u516B', '\u6300', '\u6273', '\u90A6', '\u52F9', '\u9642', '\u5954', '\u4F3B', '\u5C44', '\u8FB9', '\u706C', '\u618B', '\u6C43', '\u51AB', '\u7676', '\u5CEC', '\u5693', '\u5072', '\u53C2', '\u4ED3', '\u64A1', '\u518A', '\u5D7E', '\u66FD', '\u53C9', '\u8286', '\u8FBF', '\u4F25', '\u6284', '\u8F66', '\u62BB', '\u9637', '\u5403', '\u5145', '\u62BD', '\u51FA', '\u6B3B', '\u63E3', '\u5DDB', '\u5205', '\u5439', '\u65FE', '\u9034', '\u5472', '\u5306', '\u51D1', '\u7C97', '\u6C46', '\u5D14', '\u90A8', '\u6413', '\u5491', '\u5446', '\u4E39', '\u5F53', '\u5200', '\u561A', '\u6265', '\u706F', '\u6C10', '\u7538', '\u5201', '\u7239', '\u4E01', '\u4E1F', '\u4E1C', '\u543A', '\u53BE', '\u8011', '\u5796', '\u5428', '\u591A', '\u59B8', '\u8BF6', '\u5940', '\u97A5', '\u513F', '\u53D1', '\u5E06', '\u531A', '\u98DE', '\u5206', '\u4E30', '\u8985', '\u4ECF', '\u7D11', '\u592B', '\u65EE', '\u4F85', '\u7518', '\u5188', '\u768B', '\u6208', '\u7ED9', '\u6839', '\u522F', '\u5DE5', '\u52FE', '\u4F30', '\u74DC', '\u4E56', '\u5173', '\u5149', '\u5F52', '\u4E28', '\u5459', '\u54C8', '\u548D', '\u4F44', '\u592F', '\u8320', '\u8BC3', '\u9ED2', '\u62EB', '\u4EA8', '\u5677', '\u53FF', '\u9F41', '\u4E4E', '\u82B1', '\u6000', '\u6B22', '\u5DDF', '\u7070', '\u660F', '\u5419', '\u4E0C', '\u52A0', '\u620B', '\u6C5F', '\u827D', '\u9636', '\u5DFE', '\u5755', '\u5182', '\u4E29', '\u51E5', '\u59E2', '\u5658', '\u519B', '\u5494', '\u5F00', '\u520A', '\u5FFC', '\u5C3B', '\u533C', '\u808E', '\u52A5', '\u7A7A', '\u62A0', '\u625D', '\u5938', '\u84AF', '\u5BBD', '\u5321', '\u4E8F', '\u5764', '\u6269', '\u5783', '\u6765', '\u5170', '\u5577', '\u635E', '\u808B', '\u52D2', '\u5D1A', '\u54E9', '\u4FE9', '\u5941', '\u826F', '\u64A9', '\u6BDF', '\u62CE', '\u4F36', '\u6E9C', '\u56D6', '\u9F99', '\u779C', '\u565C', '\u9A74', '\u5A08', '\u63A0', '\u62A1', '\u7F57', '\u5463', '\u5988', '\u57CB', '\u5ADA', '\u7264', '\u732B', '\u4E48', '\u5445', '\u95E8', '\u753F', '\u54AA', '\u5B80', '\u55B5', '\u4E5C', '\u6C11', '\u540D', '\u8C2C', '\u6478', '\u54DE', '\u6BEA', '\u55EF', '\u62CF', '\u8149', '\u56E1', '\u56D4', '\u5B6C', '\u7592', '\u5A1E', '\u6041', '\u80FD', '\u59AE', '\u62C8', '\u5A18', '\u9E1F', '\u634F', '\u56DC', '\u5B81', '\u599E', '\u519C', '\u7FBA', '\u5974', '\u5973', '\u597B', '\u759F', '\u9EC1', '\u632A', '\u5594', '\u8BB4', '\u5991', '\u62CD', '\u7705', '\u4E53', '\u629B', '\u5478', '\u55B7', '\u5309', '\u4E15', '\u56E8', '\u527D', '\u6C15', '\u59D8', '\u4E52', '\u948B', '\u5256', '\u4EC6', '\u4E03', '\u6390', '\u5343', '\u545B', '\u6084', '\u767F', '\u4EB2', '\u9751', '\u536D', '\u4E18', '\u533A', '\u5CD1', '\u7F3A', '\u590B', '\u5465', '\u7A63', '\u5A06', '\u60F9', '\u4EBA', '\u6254', '\u65E5', '\u8338', '\u53B9', '\u909A', '\u633C', '\u5827', '\u5A51', '\u77A4', '\u637C', '\u4EE8', '\u6BE2', '\u4E09', '\u6852', '\u63BB', '\u95AA', '\u68EE', '\u50E7', '\u6740', '\u7B5B', '\u5C71', '\u4F24', '\u5F30', '\u5962', '\u7533', '\u5347', '\u5C38', '\u53CE', '\u4E66', '\u5237', '\u8870', '\u95E9', '\u53CC', '\u813D', '\u542E', '\u8BF4', '\u53B6', '\u5FEA', '\u635C', '\u82CF', '\u72FB', '\u590A', '\u5B59', '\u5506', '\u4ED6', '\u56FC', '\u574D', '\u6C64', '\u5932', '\u5FD1', '\u71A5', '\u5254', '\u5929', '\u65EB', '\u5E16', '\u5385', '\u56F2', '\u5077', '\u51F8', '\u6E4D', '\u63A8', '\u541E', '\u4E47', '\u7A75', '\u6B6A', '\u5F2F', '\u5C23', '\u5371', '\u6637', '\u7FC1', '\u631D', '\u4E4C', '\u5915', '\u8672', '\u4ED9', '\u4E61', '\u7071', '\u4E9B', '\u5FC3', '\u661F', '\u51F6', '\u4F11', '\u5401', '\u5405', '\u524A', '\u5743', '\u4E2B', '\u6079', '\u592E', '\u5E7A', '\u503B', '\u4E00', '\u56D9', '\u5E94', '\u54DF', '\u4F63', '\u4F18', '\u625C', '\u56E6', '\u66F0', '\u6655', '\u5E00', '\u707D', '\u5142', '\u5328', '\u50AE', '\u5219', '\u8D3C', '\u600E', '\u5897', '\u624E', '\u635A', '\u6CBE', '\u5F20', '\u4F4B', '\u8707', '\u8D1E', '\u4E89', '\u4E4B', '\u4E2D', '\u5DDE', '\u6731', '\u6293', '\u62FD', '\u4E13', '\u5986', '\u96B9', '\u5B92', '\u5353', '\u4E72', '\u5B97', '\u90B9', '\u79DF', '\u94BB', '\u539C', '\u5C0A', '\u6628', '\u5159'];
+
+// convert ascii array to Pinyin
+var PINYINS = ['A', 'AI', 'AN', 'ANG', 'AO', 'BA', 'BAI', 'BAN', 'BANG', 'BAO', 'BEI', 'BEN', 'BENG', 'BI', 'BIAN', 'BIAO', 'BIE', 'BIN', 'BING', 'BO', 'BU', 'CA', 'CAI', 'CAN', 'CANG', 'CAO', 'CE', 'CEN', 'CENG', 'CHA', 'CHAI', 'CHAN', 'CHANG', 'CHAO', 'CHE', 'CHEN', 'CHENG', 'CHI', 'CHONG', 'CHOU', 'CHU', 'CHUA', 'CHUAI', 'CHUAN', 'CHUANG', 'CHUI', 'CHUN', 'CHUO', 'CI', 'CONG', 'COU', 'CU', 'CUAN', 'CUI', 'CUN', 'CUO', 'DA', 'DAI', 'DAN', 'DANG', 'DAO', 'DE', 'DEN', 'DENG', 'DI', 'DIAN', 'DIAO', 'DIE', 'DING', 'DIU', 'DONG', 'DOU', 'DU', 'DUAN', 'DUI', 'DUN', 'DUO', 'E', 'EI', 'EN', 'ENG', 'ER', 'FA', 'FAN', 'FANG', 'FEI', 'FEN', 'FENG', 'FIAO', 'FO', 'FOU', 'FU', 'GA', 'GAI', 'GAN', 'GANG', 'GAO', 'GE', 'GEI', 'GEN', 'GENG', 'GONG', 'GOU', 'GU', 'GUA', 'GUAI', 'GUAN', 'GUANG', 'GUI', 'GUN', 'GUO', 'HA', 'HAI', 'HAN', 'HANG', 'HAO', 'HE', 'HEI', 'HEN', 'HENG', 'HM', 'HONG', 'HOU', 'HU', 'HUA', 'HUAI', 'HUAN', 'HUANG', 'HUI', 'HUN', 'HUO', 'JI', 'JIA', 'JIAN', 'JIANG', 'JIAO', 'JIE', 'JIN', 'JING', 'JIONG', 'JIU', 'JU', 'JUAN', 'JUE', 'JUN', 'KA', 'KAI', 'KAN', 'KANG', 'KAO', 'KE', 'KEN', 'KENG', 'KONG', 'KOU', 'KU', 'KUA', 'KUAI', 'KUAN', 'KUANG', 'KUI', 'KUN', 'KUO', 'LA', 'LAI', 'LAN', 'LANG', 'LAO', 'LE', 'LEI', 'LENG', 'LI', 'LIA', 'LIAN', 'LIANG', 'LIAO', 'LIE', 'LIN', 'LING', 'LIU', 'LO', 'LONG', 'LOU', 'LU', 'LV', 'LUAN', 'LVE', 'LUN', 'LUO', 'M', 'MA', 'MAI', 'MAN', 'MANG', 'MAO', 'ME', 'MEI', 'MEN', 'MENG', 'MI', 'MIAN', 'MIAO', 'MIE', 'MIN', 'MING', 'MIU', 'MO', 'MOU', 'MU', 'N', 'NA', 'NAI', 'NAN', 'NANG', 'NAO', 'NE', 'NEI', 'NEN', 'NENG', 'NI', 'NIAN', 'NIANG', 'NIAO', 'NIE', 'NIN', 'NING', 'NIU', 'NONG', 'NOU', 'NU', 'NV', 'NUAN', 'NVE', 'NUN', 'NUO', 'O', 'OU', 'PA', 'PAI', 'PAN', 'PANG', 'PAO', 'PEI', 'PEN', 'PENG', 'PI', 'PIAN', 'PIAO', 'PIE', 'PIN', 'PING', 'PO', 'POU', 'PU', 'QI', 'QIA', 'QIAN', 'QIANG', 'QIAO', 'QIE', 'QIN', 'QING', 'QIONG', 'QIU', 'QU', 'QUAN', 'QUE', 'QUN', 'RAN', 'RANG', 'RAO', 'RE', 'REN', 'RENG', 'RI', 'RONG', 'ROU', 'RU', 'RUA', 'RUAN', 'RUI', 'RUN', 'RUO', 'SA', 'SAI', 'SAN', 'SANG', 'SAO', 'SE', 'SEN', 'SENG', 'SHA', 'SHAI', 'SHAN', 'SHANG', 'SHAO', 'SHE', 'SHEN', 'SHENG', 'SHI', 'SHOU', 'SHU', 'SHUA', 'SHUAI', 'SHUAN', 'SHUANG', 'SHUI', 'SHUN', 'SHUO', 'SI', 'SONG', 'SOU', 'SU', 'SUAN', 'SUI', 'SUN', 'SUO', 'TA', 'TAI', 'TAN', 'TANG', 'TAO', 'TE', 'TENG', 'TI', 'TIAN', 'TIAO', 'TIE', 'TING', 'TONG', 'TOU', 'TU', 'TUAN', 'TUI', 'TUN', 'TUO', 'WA', 'WAI', 'WAN', 'WANG', 'WEI', 'WEN', 'WENG', 'WO', 'WU', 'XI', 'XIA', 'XIAN', 'XIANG', 'XIAO', 'XIE', 'XIN', 'XING', 'XIONG', 'XIU', 'XU', 'XUAN', 'XUE', 'XUN', 'YA', 'YAN', 'YANG', 'YAO', 'YE', 'YI', 'YIN', 'YING', 'YO', 'YONG', 'YOU', 'YU', 'YUAN', 'YUE', 'YUN', 'ZA', 'ZAI', 'ZAN', 'ZANG', 'ZAO', 'ZE', 'ZEI', 'ZEN', 'ZENG', 'ZHA', 'ZHAI', 'ZHAN', 'ZHANG', 'ZHAO', 'ZHE', 'ZHEN', 'ZHENG', 'ZHI', 'ZHONG', 'ZHOU', 'ZHU', 'ZHUA', 'ZHUAI', 'ZHUAN', 'ZHUANG', 'ZHUI', 'ZHUN', 'ZHUO', 'ZI', 'ZONG', 'ZOU', 'ZU', 'ZUAN', 'ZUI', 'ZUN', 'ZUO', ''];
+
+// Separate from UNIHANS & PINYINS.
+// So PINYINS are completely of alphabetical order, and no duplicate pinyin.
+var EXCEPTIONS = {
+  '\u66FE': 'ZENG', // CENG 曾
+  '\u6C88': 'SHEN', // CHEN 沈
+  '\u55F2': 'DIA', // DIE 嗲
+  '\u78A1': 'ZHOU', // DU 碡
+  '\u8052': 'GUO', // GUA 聒
+  '\u7094': 'QUE', // GUI 炔
+  '\u86B5': 'KE', // HE 蚵
+  '\u7809': 'HUA', // HUO 砉
+  '\u5B24': 'MO', // MA 嬤
+  '\u5B37': 'MO', // MA 嬷
+  '\u8E52': 'PAN', // MAN 蹒
+  '\u8E4A': 'XI', // QI 蹊
+  '\u4E2C': 'PAN', // QIANG 丬
+  '\u9730': 'XIAN', // SAN 霰
+  '\u8398': 'XIN', // SHEN 莘
+  '\u8C49': 'CHI', // SHI 豉
+  '\u9967': 'XING', // TANG 饧
+  '\u7B60': 'JUN', // YUN 筠
+  '\u957F': 'CHANG', // ZHANG 长
+  '\u5E27': 'ZHEN', // ZHENG 帧
+  '\u5CD9': 'SHI', // ZHI 峙
+  '\u90CD': 'NA',
+  '\u828E': 'XIONG',
+  '\u8C01': 'SHUI'
+};
+
+module.exports = {
+  PINYINS: PINYINS,
+  UNIHANS: UNIHANS,
+  EXCEPTIONS: EXCEPTIONS
+};
+};
+modules["core"] = function(module, exports, require){
+var _typeof = typeof Symbol === "function" && typeof Symbol.iterator === "symbol" ? function (obj) { return typeof obj; } : function (obj) { return obj && typeof Symbol === "function" && obj.constructor === Symbol && obj !== Symbol.prototype ? "symbol" : typeof obj; };
+
+var DICT = require('./dict');
+
+var FIRST_PINYIN_UNIHAN = '\u963F';
+var LAST_PINYIN_UNIHAN = '\u9FFF';
+
+var LATIN = 1;
+var PINYIN = 2;
+var UNKNOWN = 3;
+
+var supported = null;
+var COLLATOR = void 0;
+
+function patchDict(patchers) {
+  if (!patchers) return;
+  if (typeof patchers === 'function') {
+    patchers = [patchers];
+  }
+  if (patchers.forEach) {
+    patchers.forEach(function (p) {
+      typeof p === 'function' && p(DICT);
+    });
+  }
+}
+
+function isSupported(force) {
+  if (!force && supported !== null) {
+    return supported;
+  }
+  if ((typeof Intl === 'undefined' ? 'undefined' : _typeof(Intl)) === 'object' && Intl.Collator) {
+    COLLATOR = new Intl.Collator(['zh-Hans-CN', 'zh-CN']);
+    supported = Intl.Collator.supportedLocalesOf(['zh-CN']).length === 1;
+  } else {
+    supported = false;
+  }
+  return supported;
+}
+
+function genToken(ch) {
+  // Access DICT here, give the chance to patch DICT.
+  var UNIHANS = DICT.UNIHANS;
+  var PINYINS = DICT.PINYINS;
+  var EXCEPTIONS = DICT.EXCEPTIONS;
+  var token = {
+    source: ch
+
+    // First check EXCEPTIONS map, then search with UNIHANS table.
+  };if (ch in EXCEPTIONS) {
+    token.type = PINYIN;
+    token.target = EXCEPTIONS[ch];
+    return token;
+  }
+
+  var offset = -1;
+  var cmp = void 0;
+  if (ch.charCodeAt(0) < 256) {
+    token.type = LATIN;
+    token.target = ch;
+    return token;
+  } else {
+    cmp = COLLATOR.compare(ch, FIRST_PINYIN_UNIHAN);
+    if (cmp < 0) {
+      token.type = UNKNOWN;
+      token.target = ch;
+      return token;
+    } else if (cmp === 0) {
+      token.type = PINYIN;
+      offset = 0;
+    } else {
+      cmp = COLLATOR.compare(ch, LAST_PINYIN_UNIHAN);
+      if (cmp > 0) {
+        token.type = UNKNOWN;
+        token.target = ch;
+        return token;
+      } else if (cmp === 0) {
+        token.type = PINYIN;
+        offset = UNIHANS.length - 1;
+      }
+    }
+  }
+
+  token.type = PINYIN;
+  if (offset < 0) {
+    var begin = 0;
+    var end = UNIHANS.length - 1;
+    while (begin <= end) {
+      offset = ~~((begin + end) / 2);
+      var unihan = UNIHANS[offset];
+      cmp = COLLATOR.compare(ch, unihan);
+
+      // Catch it.
+      if (cmp === 0) {
+        break;
+      }
+      // Search after offset.
+      else if (cmp > 0) {
+          begin = offset + 1;
+        }
+        // Search before the offset.
+        else {
+            end = offset - 1;
+          }
+    }
+  }
+
+  if (cmp < 0) {
+    offset--;
+  }
+
+  token.target = PINYINS[offset];
+  if (!token.target) {
+    token.type = UNKNOWN;
+    token.target = token.source;
+  }
+  return token;
+}
+
+function parse(str) {
+  if (typeof str !== 'string') {
+    throw new Error('argument should be string.');
+  }
+  if (!isSupported()) {
+    throw new Error('not support Intl or zh-CN language.');
+  }
+  return str.split('').map(function (v) {
+    return genToken(v);
+  });
+}
+
+module.exports = {
+  isSupported: isSupported,
+  parse: parse,
+  patchDict: patchDict,
+  genToken: genToken, // inner usage
+  convertToPinyin: function convertToPinyin(str, separator, lowerCase) {
+    return parse(str).map(function (v) {
+      if (lowerCase && v.type === PINYIN) {
+        return v.target.toLowerCase();
+      }
+      return v.target;
+    }).join(separator || '');
+  }
+};
+};
+modules["patchers/56l"] = function(module, exports, require){
+exports = module.exports = function patcher(DICT) {
+  // Update EXCEPTIONS dict.
+  DICT.EXCEPTIONS = {
+    '\u55F2': 'DIA', // DIE 嗲
+    '\u78A1': 'ZHOU', // DU 碡
+    '\u8052': 'GUO', // GUA 聒
+    '\u7094': 'QUE', // GUI 炔
+    '\u86B5': 'KE', // HE 蚵
+    '\u7809': 'HUA', // HUO 砉
+    '\u5B37': 'MO', // MA 嬷 新增
+    '\u8E4A': 'XI', // QI 蹊
+    '\u4E2C': 'PAN', // QIANG 丬
+    '\u9730': 'XIAN', // SAN 霰
+    '\u8C49': 'CHI', // SHI 豉
+    '\u9967': 'XING', // TANG 饧
+    '\u5E27': 'ZHEN', // ZHENG 帧
+    '\u828E': 'XIONG', // 芎
+    '\u8C01': 'SHUI', // 谁
+    '\u94B6': 'KE' // 钶
+
+
+    // Update UNIHANS dict.
+  };DICT.UNIHANS[91] = '\u4F15'; // FU: 夫 --> 伕
+  DICT.UNIHANS[347] = '\u4EDA'; // XIAN: 仙 --> 仚
+  DICT.UNIHANS[393] = '\u8BCC'; // ZHOU: 州 --> 诌
+  DICT.UNIHANS[39] = '\u5A64'; // CHOU: 抽 --> 婤
+  DICT.UNIHANS[50] = '\u8160'; // COU: 凑 --> 腠
+  DICT.UNIHANS[369] = '\u6538'; // YOU: 优 --> 攸
+  DICT.UNIHANS[123] = '\u4E6F'; // HU: 乎 --> 乯
+  DICT.UNIHANS[171] = '\u5215'; // LI: 哩 --> 刕
+  DICT.UNIHANS[102] = '\u4F5D'; // GOU: 勾 --> 佝
+  DICT.UNIHANS[126] = '\u72BF'; // HUAN: 欢 --> 犿
+  DICT.UNIHANS[176] = '\u5217'; // LIE: 毟 --> 列
+  DICT.UNIHANS[178] = '\u5222'; // LING: 伶 --> 刢
+  DICT.UNIHANS[252] = '\u5A1D'; // POU: 剖 --> 娝
+  DICT.UNIHANS[330] = '\u5078'; // TOU: 偷 --> 偸
+};
+
+exports.shouldPatch = function shouldPatch(toToken) {
+  if (typeof toToken !== 'function') return false;
+  // Special unihans that get incorrect pinyins.
+  if (toToken('\u4F15').target === 'FOU' && toToken('\u4EDA').target === 'XIA' && toToken('\u8BCC').target === 'ZHONG' && toToken('\u5A64').target === 'CHONG' && toToken('\u8160').target === 'CONG' && toToken('\u6538').target === 'YONG' && toToken('\u4E6F').target === 'HOU' && toToken('\u5215').target === 'LENG' && toToken('\u4F5D').target === 'GONG' && toToken('\u72BF').target === 'HUAI' && toToken('\u5217').target === 'LIAO' && toToken('\u5222').target === 'LIN' && toToken('\u94B6').target === 'E') {
+    return true;
+  }
+  return false;
+};
+};
+modules["index"] = function(module, exports, require){
+var pinyin = require('./core');
+var patcher56L = require('./patchers/56l');
+
+// Patch dict for icudt56l.dat related env, such as safari|node v4.
+if (pinyin.isSupported() && patcher56L.shouldPatch(pinyin.genToken)) {
+  pinyin.patchDict(patcher56L);
+}
+
+module.exports = pinyin;
+};
+  global.tinyPinyin = require('index');
+})(typeof window !== 'undefined' ? window : globalThis);
+
   let builds = Array.isArray(window.__HOST_LAYERS__) ? window.__HOST_LAYERS__ : [];
   /*
   [
@@ -1330,7 +1715,7 @@
       compat:['larp','larpcity','cnf','delusion','nerr','darner']
     },
     swap: {
-      name:'L&D 人物替换', badge:'L&D', accent:'#ff4d9d',
+      name:'L&D 人物替换', accent:'#ff4d9d',
       sub:'alpha 2.0 中文 · F5 菜单 · 手柄 RB+右',
       desc:'CNF 用 winmm.dll 注入，Darner 用 protagonist-swap.dll 放进 mods；F5 菜单和 WorldSmith 的 F4 第一人称不冲突，可同装。',
       compat:['larpcity','cnf','nerr','darner']
@@ -1364,27 +1749,27 @@
 
   const manualCatalog = {
     vicex: {
-      name:'ViceX 修改器', badge:'VX', accent:'#ff84b0',
+      name:'ViceX 修改器', accent:'#ff84b0',
       sub:'独立 EXE · F5 菜单',
       desc:'进游戏后运行 EXE，菜单才会挂上；启动器不能替你点注入。LARP 和 Darner 各一份，别混用。'
     },
     cptn: {
-      name:'CptnTrainer', badge:'CP', accent:'#ffb86b',
+      name:'CptnTrainer', accent:'#ffb86b',
       sub:'独立注入器 · F5 菜单',
       desc:'Darner / FoxHound 专用；进游戏后运行注入器，启动器只负责代开。'
     },
     travers: {
-      name:'Travers', badge:'TR', accent:'#b388ff',
+      name:'Travers', accent:'#b388ff',
       sub:'独立注入器 · Insert / END',
       desc:'VIctory 专用；进游戏后选窗口注入，启动器不能自动完成。'
     },
     gta6master: {
-      name:'gta6master', badge:'GM', accent:'#5ce1a2',
+      name:'gta6master', accent:'#5ce1a2',
       sub:'独立注入器 · Insert / F5',
       desc:'主要支持 VIctory；进游戏后在加载器里选窗口、点“注入 DLL”。'
     },
     cheatengine: {
-      name:'Cheat Engine 表', badge:'CE', accent:'#9aa0ff',
+      name:'Cheat Engine 表', accent:'#9aa0ff',
       sub:'外部工具 · .CT 表',
       desc:'必须先装 Cheat Engine；进游戏后手动载入 .CT 勾表项，启动器不能代装。'
     }
@@ -1411,6 +1796,7 @@
   try { translationCache = JSON.parse(localStorage.getItem('gta6.launcher.translations') || '{}') || {}; } catch (e) { translationCache = {}; }
   const translationPending = {};
   const translationFailed = {};
+  const translationRetries = {};
   function translationKey(text, target){ return String(target || 'zh') + '|' + String(text || ''); }
   const state = {
     selected:'', view:'launcher', search:'', entries:{}, hdr:{ larp:true }, toolItems:[], layerRoot:'', toolRoot:'',
@@ -1559,6 +1945,7 @@
       renderDetail();
       renderVersions();
       renderToolsView();
+      if (typeof renderTrackingPanels === 'function') renderTrackingPanels();
       renderUpdateStatus();
       renderMonitorStatus();
     } catch (e) { }
@@ -1572,8 +1959,12 @@
     };
     (Array.isArray(builds) ? builds : []).forEach(b => {
       add(b && b.note);
+      (b && Array.isArray(b.hotkeys) ? b.hotkeys : []).forEach(h => add(h && h.label));
     });
     (Array.isArray(state.toolItems) ? state.toolItems : []).forEach(item => add(item && item.summary));
+    if (typeof trackingTexts === 'function') {
+      trackingTexts().forEach(add);
+    }
     const seen = {};
     const todo = [];
     texts.forEach(text => {
@@ -1586,8 +1977,6 @@
     if (todo.length) translateBatch(todo, target);
   }
   async function translateBatch(texts, target){
-    const source = target === 'en' ? 'zh-CN' : 'en';
-    const targetCode = target === 'en' ? 'en' : 'zh-CN';
     let changed = false;
     for (const text of texts) {
       const key = translationKey(text, target);
@@ -1595,21 +1984,47 @@
       translationPending[key] = true;
       try {
         const clipped = text.length > 480 ? text.slice(0, 480) : text;
-        const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(clipped)
-          + '&langpair=' + encodeURIComponent(source + '|' + targetCode);
-        const response = await fetch(url, { cache: 'no-store' });
+        const transType = target === 'en' ? 'zh2en' : 'en2zh';
+        const body = {
+          source: [clipped],
+          trans_type: transType,
+          request_id: 'gta6-launcher-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+          detect: true
+        };
+        const response = await fetch('https://api.interpreter.caiyunai.com/v1/translator', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-authorization': 'token 3975l6lr5pcbvidl6jl2'
+          },
+          body: JSON.stringify(body)
+        });
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const data = await response.json();
-        const translated = data && data.responseData ? data.responseData.translatedText : '';
+        if (data && data.rc != null && Number(data.rc) !== 0) throw new Error('API ' + data.rc);
+        const translated = data && Array.isArray(data.target) ? data.target[0] : (data ? data.target : '');
         const clean = String(translated == null ? '' : translated).trim();
         if (clean && clean !== text && !/MYMEMORY WARNING/i.test(clean)) {
           translationCache[key] = clean;
+          translationRetries[key] = 0;
+          if (typeof cacheTrackingTranslation === 'function') {
+            cacheTrackingTranslation(text, clean, target);
+          }
           changed = true;
         } else {
           translationFailed[key] = true;
+          translationRetries[key] = (translationRetries[key] || 0) + 1;
+          if (translationRetries[key] <= 2) {
+            setTimeout(() => { delete translationFailed[key]; ensureDynamicTranslations(); }, 60000);
+          }
         }
       } catch (e) {
         translationFailed[key] = true;
+        translationRetries[key] = (translationRetries[key] || 0) + 1;
+        if (translationRetries[key] <= 2) {
+          setTimeout(() => { delete translationFailed[key]; ensureDynamicTranslations(); }, 60000);
+        }
       } finally {
         delete translationPending[key];
       }
@@ -1626,9 +2041,9 @@
   }
   function buildDesc(b){
     if (!b) return '';
-    const project = String(b.projectName || b.family || b.displayName || '').trim();
+    const project = tr(String(b.projectName || b.family || b.displayName || '').trim());
     const hotkeys = String(b.hotkeysText || ((b.hotkeys || []).map(h => h && h.key).filter(Boolean).join('/'))).trim();
-    const launch = hasSeriesXs(b) ? 'seriaes X / seriaes S' : L('直接启动', 'Launch directly');
+    const launch = hasSeriesXs(b) ? 'Series X / Series S' : L('直接启动', 'Launch directly');
     return [project, hotkeys, launch].filter(Boolean).join(' · ');
   }
   function buildTitle(b){ return b ? (b.title || b.folder || b.displayName || b.family || '—') : '—'; }
@@ -1923,8 +2338,8 @@
     const trimmed = raw.replace(/[\\\/]+$/, '');
     const name = trimmed ? trimmed.split(/[\\\/]/).pop() : L('当前', 'the selected');
     el.textContent = isEn()
-      ? `Reads builds from the ${name} folder. Pick one to launch its branch; tools mount by compatibility and never touch the game files.`
-      : `从 ${name} 目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。`;
+      ? `Reads builds from the ${name} folder. Pick one to launch its branch; tools and patches are display-only, install them yourself, and never write into the game files.`
+      : `从 ${name} 目录读取版本，选中后启动对应分支；\n工具与补丁只做展示，需自行安装，不写进游戏本体。`;
     el.title = raw;
   }
 
@@ -1971,7 +2386,10 @@
       if (data.cmd === 'windowState') window.setWindowState(!!data.maximized);
       if (data.cmd === 'settings') window.applySettings(data);
       if (data.cmd === 'background') handleBackgroundMessage(data);
-      if (data.cmd === 'paths') window.setPaths(data.layers, data.tools, data.interval, data.lang, data.repo, data.repoInterval);
+      if (data.cmd === 'paths') {
+        window.setPaths(data.layers, data.tools, data.interval, data.lang, data.repo, data.repoInterval);
+        applyTracking(data.tracking);
+      }
       if (data.cmd === 'launcherVersion') window.setLauncherVersion(data.version);
       if (data.cmd === 'launcherUpdate') window.setLauncherUpdate(data);
       if (data.cmd === 'tools') { state.toolItems = data.list || []; if (state.view === 'tools') renderToolsView(); ensureDynamicTranslations(); }
@@ -1990,6 +2408,42 @@
     return String(value == null ? '' : value)
       .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
+
+  const pinyinToken = (s) => {
+    const text = String(s || '');
+    if (!/[\u4e00-\u9fff]/.test(text)) return text;
+    try {
+      if (window.tinyPinyin && window.tinyPinyin.isSupported()) {
+        return window.tinyPinyin.convertToPinyin(text, '', true);
+      }
+    } catch (e) {}
+    return text;
+  };
+  // 兼容层分组和工具徽标共用同一套规则：首字母 + 跳过一个字母后的首个大写；
+  // 没有大写时取第三个字母并转大写。中文名先转成拼音再走同一套规则。
+  const defaultToolBadge = (name) => {
+    const raw = String(name || '').trim();
+    if (!raw) return 'TO';
+    let token = (raw.match(/^[A-Za-z][A-Za-z0-9_-]*/) || [raw])[0];
+    token = pinyinToken(token);
+    const first = token[0];
+    if (!/[A-Za-z]/.test(first)) return token.slice(0, 2);
+    for (let i = 2; i < token.length; i++) {
+      const c = token[i];
+      if (/[A-Z]/.test(c)) return (first + c).toUpperCase();
+    }
+    for (let i = 2; i < token.length; i++) {
+      const c = token[i];
+      if (/[A-Za-z]/.test(c)) return (first + c).toUpperCase();
+    }
+    return first.toUpperCase();
+  };
+  const badgeForBuild = (b) => {
+    const current = String((b && b.badge) || '');
+    if (current && !/[\u4e00-\u9fff]/.test(current)) return current;
+    const name = (b && (b.family || b.displayName || b.name || current)) || '';
+    return defaultToolBadge(name) || current || 'TO';
+  };
 
   function localToolFor(id){
     const items = Array.isArray(state.toolItems) ? state.toolItems : [];
@@ -2019,7 +2473,7 @@
   function toolHint(local){
     const parts = [];
     if (local && local.keys) parts.push(tr(String(local.keys)));
-    if (local && local.summary) parts.push(tr(String(local.summary)));
+    if (local && local.summary) parts.push(tr(String(local.summary).replace(/\*\*/g, '').replace(/`/g, '')));
     return parts.join(' · ');
   }
 
@@ -2050,7 +2504,7 @@
       const updateChip = (b.updateAvailable && state.redDot) ? `<span class="update-chip">${escHtml(L('新版 ', 'New '))}${escHtml(b.latestVersion)}</span>` : '';
       return `
       <button class="build-row ${b.id === state.selected ? 'active' : ''}" style="--accent:${b.accent}" data-build="${b.id}" type="button">
-        <span class="family-badge ${b.smallBadge ? 'small-text' : ''}">${b.badge}</span>
+        <span class="family-badge ${b.smallBadge ? 'small-text' : ''}">${escHtml(badgeForBuild(b))}</span>
         <span class="build-main">
           <span class="build-name"><strong>${escHtml(buildTitle(b))}</strong>${updateChip}</span>
           <span class="build-bottom">
@@ -2077,10 +2531,11 @@
       const compatible = !!(b && t && t.compat && (t.compat.includes(b.familyKey) || t.compat.includes(b.id)));
       const fallback = {
         name: item.name,
-        badge: String(item.name || 'TO').replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g,'').slice(0,2).toUpperCase() || 'TO',
+        badge: defaultToolBadge(item.name),
         accent: '#9aa0ff'
       };
-      return { id:key || '', t:t || fallback, local:item, compatible:compatible };
+      const rowTool = t ? { ...t, badge: t.badge || fallback.badge } : fallback;
+      return { id:key || '', t:rowTool, local:item, compatible:compatible };
     });
     return detailTools.length
       ? detailTools.map(row => {
@@ -2088,7 +2543,7 @@
           return `
             <div class="tool-row" style="--accent:${t.accent}">
               <span class="tool-icon">${t.badge}</span>
-              <span class="tool-copy"><strong>${escHtml(row.local.name || tr(t.name))}</strong><small>${escHtml(toolHint(row.local))}</small></span>
+              <span class="tool-copy"><strong>${escHtml(row.local.name || t.name)}</strong><small>${escHtml(toolHint(row.local))}</small></span>
               ${row.compatible ? `<span class="tool-chip">${escHtml(L('兼容', 'Compatible'))}</span>` : ''}
               <button class="mini-btn" data-open-tool="${escHtml(row.local.folder || row.local.path || '')}" type="button">${escHtml(L('管理', 'Manage'))}</button>
             </div>`;
@@ -2147,13 +2602,13 @@
           <span class="detail-status ${statusClass}">${statusMarkup(b)}</span>
         </div>
         <div class="detail-title">
-          <span class="detail-mark ${b.smallBadge ? 'small-text' : ''}">${b.badge}</span>
+          <span class="detail-mark ${b.smallBadge ? 'small-text' : ''}">${escHtml(badgeForBuild(b))}</span>
           <div>
             <h2>${escHtml(buildTitle(b))}</h2>
             <div class="detail-version">${escHtml(headerVersion)}</div>
           </div>
         </div>
-        ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(b.isFile ? L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会替换这个单文件启动器，旧文件进回收站`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update replaces this single-file launcher and sends the old file to the recycle bin.`) : L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会解压覆盖，配置和缓存保留`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update extracts over the folder and keeps config/cache.`))}</span><button id="updateBtn" type="button">${escHtml(L(`更新到 ${b.latestVersion}`, `Update to ${b.latestVersion}`))}</button></div>` : ''}
+        ${b.updateAvailable ? `<div class="update-banner"><span>${escHtml(b.isFile ? L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会替换这个单文件启动器，旧文件进回收站`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update replaces this single-file launcher and sends the old file to the recycle bin.`) : L(`仓库里有新版 ${b.latestVersion}，当前安装 ${b.version}；点更新会解压覆盖，配置存档和缓存保留`, `New ${b.latestVersion} in the repo; installed ${b.version}. Update extracts over the folder and keeps config, saves and cache.`))}</span><button id="updateBtn" type="button">${escHtml(L(`更新到 ${b.latestVersion}`, `Update to ${b.latestVersion}`))}</button></div>` : ''}
         ${hotkeyMarkup}
         ${b.needsSetup ? `<div class="setup-banner"><span>${escHtml(L(`第一次打开：先运行 ${setupLabel} 设置游戏目录，否则无法启动。设置完成后这条提示会自动消失。`, `First launch: run ${setupLabel} to set the game folder first, otherwise the game will not start. This notice disappears after setup.`))}</span><button id="setupBtn" type="button">${escHtml(L(`运行 ${setupLabel}`, `Run ${setupLabel}`))}</button></div>` : ''}
         ${b.needsComponents ? `<div class="setup-banner"><span>${escHtml(L(`先运行 ${setupLabel}，安装 DLSS、Streamline 或 FSR；安装完成后这条提示会自动消失。`, `Run ${setupLabel} first to install DLSS, Streamline or FSR. This notice disappears after installation.`))}</span><button id="setupBtn" type="button">${escHtml(L(`运行 ${setupLabel}`, `Run ${setupLabel}`))}</button></div>` : ''}
@@ -2268,6 +2723,7 @@
       const n = String(name || '').toLowerCase();
       if (n.includes('vcpd') || n.includes('警务') || n.includes('mdt')) return toolCatalog.vcpd;
       if (n.includes('worldsmith')) return toolCatalog.worldsmith;
+      if (n.includes('menyoo')) return toolCatalog.menyoo;
       if (n.includes('dlc') || n.includes('解锁')) return toolCatalog.dlc;
       if (n.includes('l&d') || n.includes('l＆d') || n.includes('人物替换') || n.includes('protagonist') || n.includes('swap')) return toolCatalog.swap;
       if (n.includes('hdr')) return toolCatalog.hdr;
@@ -2305,10 +2761,12 @@
       const isExternal = mode === 'external';
       const known = isManual ? findManual(item.name) : (isExternal ? findManual(item.name) : findTool(item.name));
       const title = String(item.name || '').trim() || L('未命名工具', 'Unnamed tool');
-      const badge = (known && known.badge) || initials(title);
+      const displayTitle = title;
+      const badge = (isManual || isExternal) ? defaultToolBadge(title) : ((known && known.badge) || defaultToolBadge(title));
       const accent = (known && known.accent) || accentFor(title);
-      const summaryText = item.summary ? tr(String(item.summary).trim()) : '';
-      const desc = summaryText;
+      let summaryText = item.summary ? String(item.summary).trim() : (known ? String(known.desc || '').trim() : '');
+      summaryText = summaryText.replace(/\*\*/g, '').replace(/`/g, '').trim();
+      const desc = summaryText ? tr(summaryText) : '';
       let chips = '';
       if (isManual) {
         chips = `<span class="compat-chip">${escTool(L('手动注入', 'Manual injection'))}</span>`;
@@ -2331,7 +2789,7 @@
           <div class="tool-card-head">
             <span class="tool-badge">${escTool(badge)}</span>
             <div>
-              <h3>${escTool(title)}</h3>
+              <h3>${escTool(displayTitle)}</h3>
             </div>
           </div>
           <p>${escTool(desc)}</p>
@@ -2356,16 +2814,18 @@
     external.innerHTML = externalItems.map(item => cardFor(item, 'external')).join('')
       || emptyCard(L('当前工具目录没有扫描到外部工具。', 'No standalone tools were found in the selected tools folder.'), '⌁');
 
-    $$('[data-open-tool]').forEach(el => {
-      el.addEventListener('click', () => {
-        const path = el.dataset.openTool;
-        if (!path) { showToast(L('这个工具没有可打开的文件。', 'This tool has no file to open.')); return; }
-        if (!hostPost({cmd:'openPath', path:path})) showToast(L('请从 GTA6 启动器里打开工具。', 'Open the tool from the GTA6 Launcher.'));
+    [grid, manual, external].forEach(container => {
+      $$('[data-open-tool]', container).forEach(el => {
+        el.addEventListener('click', () => {
+          const path = el.dataset.openTool;
+          if (!path) { showToast(L('这个工具没有可打开的文件。', 'This tool has no file to open.')); return; }
+          if (!hostPost({cmd:'openPath', path:path})) showToast(L('请从 GTA6 启动器里打开工具。', 'Open the tool from the GTA6 Launcher.'));
+        });
       });
-    });
-    $$('[data-open-tools]').forEach(el => {
-      el.addEventListener('click', () => {
-        if (!hostPost({cmd:'openTool'})) showToast(L('请从 GTA6 启动器里打开工具目录。', 'Open the tools folder from the GTA6 Launcher.'));
+      $$('[data-open-tools]', container).forEach(el => {
+        el.addEventListener('click', () => {
+          if (!hostPost({cmd:'openTool'})) showToast(L('请从 GTA6 启动器里打开工具目录。', 'Open the tools folder from the GTA6 Launcher.'));
+        });
       });
     });
   }
@@ -2700,7 +3160,7 @@
     "版本记录": "Version history",
     "设置": "Settings",
     "选择兼容层": "Select compatibility layer",
-    "从 victory 目录读取版本，选中后启动对应分支；工具按兼容性单独挂载，不写进游戏本体。": "Reads builds from the victory folder. Pick one to launch its branch; tools mount by compatibility and never touch the game files.",
+    "从 victory 目录读取版本，选中后启动对应分支；工具与补丁只做展示，需自行安装，不写进游戏本体。": "Reads builds from the victory folder. Pick one to launch its branch; tools and patches are display-only, must be installed manually, and never write into the game files.",
     "搜索构建 / 版本": "Search builds / versions",
     "重新扫描": "Rescan",
     "字母排序": "Alphabetical",
@@ -2775,6 +3235,8 @@
     "工具目录": "Tools folder",
     "工具与补丁不要跟版本文件夹混在一起": "Keep tools and patches out of the build folders",
     "版本命名": "Version naming",
+    "文件夹名看版本号，详情看精确 build。": "Folders show the version; details show the exact build.",
+    "有语义版本的只写版本号（如 v2.0、v1.4.0）；只有 build 号的上游保留官方编号（如 2026.12.6.5、v2026.12.05.01-test）。启动器会用精确 build 判断是否更新。": "Builds with a semantic version show only the version (v2.0, v1.4.0); upstream builds with only a build number keep the official ID (2026.12.6.5, v2026.12.05.01-test). The launcher uses the exact build to decide whether an update exists.",
     "文件夹显示版本号，详情显示精确 build": "Folders show the version; details show the exact build",
     "版本号显示": "Show version numbers",
     "已启用": "Enabled",
@@ -2819,6 +3281,7 @@
     "兼容层 · 扫描目录": "Compatibility layer · scanned",
     "上游原版": "Upstream",
     "CNF 整合": "CNF build",
+    "LarpCity 整合": "LarpCity build",
     "GUI 启动器": "GUI launcher",
     "画质修正": "Visual fixes",
     "测试版": "Test build",
@@ -2828,16 +3291,27 @@
     "单文件": "Single file",
     "就绪": "Ready",
     "测试": "Test",
+    "你好": "Hello",
+    "这是中文说明": "This is a Chinese description.",
+    "规则测试": "Rule test",
+    "持久测试": "Persistence test",
     "原仓库": "Upstream repo",
     "上游原版构建 · 与六家并列": "Upstream build · alongside the six",
     "接入后按同一套扫描规则显示版本；现在只是入口占位，不会启动游戏。": "Once connected it follows the same scan rules; for now this is only a placeholder and will not launch the game.",
     "监控窗": "Stats window",
+    "性能面板": "Stats panel",
+    "统计面板": "Stats panel",
+    "顾问提示": "Advisor hints",
+    "HUD/监控": "HUD/Monitoring",
     "设置菜单": "Settings menu",
     "菜单": "Menu",
     "第一人称": "First person",
     "WorldSmith 修改器": "WorldSmith Trainer",
     "L&D 人物替换": "L&D Character Swap",
     "DLC 解锁补丁": "DLC Unlock Patch",
+    "DLC 解锁补丁 · L&D 通用": "DLC Unlock Patch · L&D universal",
+    "Menyoo DX12 修改器": "Menyoo DX12 Trainer",
+    "VCPD 警务平板": "VCPD Police Tablet",
     "HDR10 独立开关": "HDR10 Toggle",
     "ViceX 修改器": "ViceX Trainer",
     "Cheat Engine 表": "Cheat Engine Table",
@@ -2859,6 +3333,11 @@
     "把 GTA6 的 Lucia / Jason 替换成 Vicki、Raul 等支线角色，保留脸、身体和服装。": "Replaces GTA6's Lucia / Jason with side characters such as Vicki and Raul, keeping faces, bodies and outfits.",
     "GTA6 Mod 菜单（VCPD / Leonida Dispatch 平板界面）": "GTA6 mod menu (VCPD / Leonida Dispatch tablet UI)",
     "GTA6 单机修改器（原版 / CNF 注入）": "GTA6 single-player trainer (original / CNF injection)",
+    "一个补丁包通吃 **darner / larp / victory** 三个同源启动器（以及任何保持相同 XStore HLE 代码结构的衍生构建）。": "One patch works across the darner / larp / victory launchers and any derived build with the same XStore HLE layout.",
+    "一个补丁包通吃 darner / larp / victory 三个同源启动器（以及任何保持相同 XStore HLE 代码结构的衍生构建）。": "One patch works across the darner / larp / victory launchers and any derived build with the same XStore HLE layout.",
+    "来源：Gimzzy's Modding Server `#fix-forum`，Moslipper": "Source: Gimzzy's Modding Server #fix-forum, Moslipper",
+    "来源：Gimzzy's Modding Server #fix-forum，Moslipper": "Source: Gimzzy's Modding Server #fix-forum, Moslipper",
+    "把 GTA6 的 Lucia / Jason 替换成全部 312 个剧情角色，保留角色自己的脸、身体、头发和服装。": "Replaces Lucia / Jason with all 312 story characters while keeping each character's face, body, hair and outfit.",
     "载具 21 分类、中文菜单和第一人称。新版用 CNF 注入入口，F4 已预置，避开 L&D 的 F5；LARP / Darner 走各自的 mods 安装。": "21 vehicle categories, a Chinese menu and first person. New versions use the CNF injection entry; F4 is preset to avoid L&D's F5. LARP / Darner use their own mods install.",
     "CNF 用 winmm.dll 注入，Darner 用 protagonist-swap.dll 放进 mods；F5 菜单和 WorldSmith 的 F4 第一人称不冲突，可同装。": "CNF injects through winmm.dll; Darner drops protagonist-swap.dll into mods. Its F5 menu does not clash with WorldSmith's F4 first person, so both can be installed.",
     "支持 larp / darner / victory 同源代码结构；只改启动器 4 字节，不动着色器缓存。": "Supports the shared larp / darner / victory launcher structure; patches 4 bytes in the launcher and leaves shader caches alone.",
@@ -2898,6 +3377,31 @@
     "只能打开 victory\\工具 目录里的文件。": "Only files inside the victory\\工具 folder can be opened.",
     "游戏或兼容层正在运行，先关闭游戏再更新。": "The game or compatibility layer is running. Close it before updating.",
     "本地仓库里没有比当前更高的版本。": "The local repository has no newer version.",
+    "项目跟踪": "Project tracking",
+    "MOD 跟踪": "MOD tracking",
+    "项目名称": "Project name",
+    "MOD 名称": "MOD name",
+    "说明": "Description",
+    "地址": "Address",
+    "添加": "Add",
+    "取消": "Cancel",
+    "删除": "Delete",
+    "关闭": "Close",
+    "添加地址": "Add address",
+    "点击地址用默认浏览器打开": "Click an address to open it in your default browser.",
+    "原 larp": "Original larp",
+    "larp 的 CNF 增强分支": "CNF-enhanced branch of larp",
+    "larp 分支 bug 修复 / 8GB 低显存优化": "larp branch bug fixes / 8GB low-VRAM optimization",
+    "原 DelusionFix 改名 实验线分支": "Renamed from DelusionFix — experimental branch",
+    "larp 分支 DropItLikeItsHot（larp-dilih）": "larp branch DropItLikeItsHot (larp-dilih)",
+    "VIctory 分支 RX 9070 XT 方向": "VIctory branch — RX 9070 XT",
+    "ReVIctory 分支 RX 7000 方向": "ReVIctory branch — RX 7000",
+    "AMD Ryzen/Radeon 的实验性移植": "Experimental AMD Ryzen/Radeon port",
+    "Linux AMD 零拷贝显存映射分支": "Linux AMD zero-copy VRAM mapping branch",
+    "LARP 社区分支 · GTAHub 源码镜像": "LARP community branch · GTAHub source mirror",
+    "修改器": "Trainer",
+    "角色替换": "Character swap",
+    "请从 GTA6 启动器打开这个地址。": "Open this address from the GTA6 Launcher.",
     "切换目录失败：": "Could not change the folder: "
   };
 
@@ -2967,6 +3471,382 @@
 
   var i18nLang = "zh";
   var i18nApplying = 0;
+  // 项目跟踪 / MOD 跟踪：内置条目固定不可删，只有用户自己添加的条目可删；
+  // 用户条目存本机，默认清单只在代码里作为固定项。
+  const TRACKING_STORAGE_KEY = 'gta6.launcher.tracking.v1';
+  const DEFAULT_TRACKING = {
+    project: [
+      { id:'p-larp', name:'LarpCity', desc:'原 larp', url:'https://github.com/gamingwithhomie/larp' },
+      { id:'p-cnf', name:'CNF-Larp', desc:'larp 的 CNF 增强分支', url:'https://git.gtahub.st/recklessfish/CNF-Larp' },
+      { id:'p-dfix', name:'DelusionFix', desc:'larp 分支 bug 修复 / 8GB 低显存优化', url:'https://github.com/DelusionalWizard/DelusionFix' },
+      { id:'p-delusion', name:'Delusion', desc:'原 DelusionFix 改名  实验线分支', url:'https://github.com/DelusionalWizard/Delusion' },
+      { id:'p-dilih', name:'LarpCity-dilih', desc:'larp 分支 DropItLikeItsHot（larp-dilih）', url:'https://github.com/RicerBoy/DropItLikeItsHot' },
+      { id:'p-revictory', name:'ReVIctory', desc:'VIctory 分支 RX 9070 XT 方向', url:'https://github.com/ReTerryDavis/ReVIctory' },
+      { id:'p-rdna3', name:'ReVictory-RDNA3', desc:'ReVIctory 分支 RX 7000 方向', url:'https://github.com/VGLALALA/ReVictory-RDNA3' },
+      { id:'p-bogdy', name:'VIctory-bogdy', desc:'AMD Ryzen/Radeon 的实验性移植', url:'https://github.com/ByBogdy/victory-bogdy' },
+      { id:'p-xmem', name:'VIctory-xmem', desc:'Linux AMD 零拷贝显存映射分支', url:'https://github.com/lobomfz/VIctory-xmem' },
+      { id:'p-gimzzy', name:'Gimzzy', desc:'LARP 社区分支 · GTAHub 源码镜像', url:'https://git.gtahub.st/Hermany/Gimzzy-CNF' }
+    ],
+    mod: [
+      { id:'m-worldsmith', name:'WorldSmith-MOD', desc:'修改器', url:'https://github.com/worldsmithh/WorldSmithTrainerVI' },
+      { id:'m-menyoo', name:'Menyoo-DX12-MOD', desc:'修改器', url:'https://github.com/joeplenty/menyoo-dx12' },
+      { id:'m-protagonist', name:'protagonist-swap-MOD', desc:'角色替换', url:'https://github.com/Sweet-Victory/protagonist-swap-mod' }
+    ]
+  };
+  DEFAULT_TRACKING.project.concat(DEFAULT_TRACKING.mod).forEach(item => { item.builtin = true; });
+
+  function defaultTrackingState(){
+    return {
+      project: DEFAULT_TRACKING.project.map(item => Object.assign({}, item)),
+      mod: DEFAULT_TRACKING.mod.map(item => Object.assign({}, item))
+    };
+  }
+  function isBuiltinTracking(kind, item){
+    if (!item) return false;
+    if (item.builtin) return true;
+    return DEFAULT_TRACKING[kind].some(def => String(def.id) === String(item.id));
+  }
+  function normalizeTrackingState(raw){
+    const output = { project: [], mod: [] };
+    ['project', 'mod'].forEach(kind => {
+      const list = raw && Array.isArray(raw[kind]) ? raw[kind] : [];
+      list.forEach((item, index) => {
+        const name = String(item && item.name || '').trim();
+        if (!name) return;
+        output[kind].push({
+          id: String(item.id || ('legacy-' + kind + '-' + index)),
+          name: name,
+          desc: String(item.desc || '').trim(),
+          url: String(item.url || '').trim(),
+          builtin: !!item.builtin,
+          nameEn: String(item.nameEn || '').trim(),
+          descEn: String(item.descEn || '').trim(),
+          nameZh: String(item.nameZh || '').trim(),
+          descZh: String(item.descZh || '').trim()
+        });
+      });
+    });
+    return output;
+  }
+  function mergeTrackingState(incoming){
+    const output = { project: [], mod: [] };
+    ['project', 'mod'].forEach(kind => {
+      DEFAULT_TRACKING[kind].forEach(def => output[kind].push(Object.assign({}, def)));
+      (incoming[kind] || []).forEach(item => {
+        if (isBuiltinTracking(kind, item)) return;
+        const duplicated = output[kind].some(existing =>
+          String(existing.id) === String(item.id)
+          || (existing.url && item.url && String(existing.url).toLowerCase() === String(item.url).toLowerCase()));
+        if (duplicated) return;
+        output[kind].push(Object.assign({}, item, { builtin: false }));
+      });
+    });
+    return output;
+  }
+  function userTrackingState(){
+    const output = { project: [], mod: [] };
+    ['project', 'mod'].forEach(kind => {
+      (trackingState[kind] || []).forEach(item => {
+        if (!isBuiltinTracking(kind, item)) output[kind].push(item);
+      });
+    });
+    return output;
+  }
+  function loadTrackingState(){
+    return defaultTrackingState();
+  }
+  let trackingState = loadTrackingState();
+  let trackingModalKind = 'project';
+  let trackingDeleteKind = 'project';
+  let trackingDeleteId = null;
+
+  function saveTrackingState(){
+    const payload = userTrackingState();
+    try { localStorage.setItem(TRACKING_STORAGE_KEY, JSON.stringify(payload)); } catch (e) { }
+    hostPost({ cmd:'saveTracking', tracking: payload });
+  }
+  function applyTracking(raw){
+    if (!raw || !Array.isArray(raw.project) || !Array.isArray(raw.mod)) return;
+    trackingState = mergeTrackingState(normalizeTrackingState(raw));
+    renderTrackingPanels();
+    ensureDynamicTranslations();
+  }
+  function trackingItems(kind){ return trackingState[kind] || []; }
+  function trackingTexts(){
+    const texts = [];
+    ['project', 'mod'].forEach(kind => {
+      trackingItems(kind).forEach(item => {
+        if (isBuiltinTracking(kind, item)) return;
+        const name = String(item.name || '').trim();
+        const desc = String(item.desc || '').trim();
+        if (name) {
+          if (isEn() && hasCjk(name) && !item.nameEn) texts.push(name);
+        }
+        if (desc) {
+          if (isEn() && hasCjk(desc) && !item.descEn) texts.push(desc);
+        }
+      });
+    });
+    return texts;
+  }
+  function cacheTrackingTranslation(source, translated, target){
+    if (target !== 'en') return;
+    let changed = false;
+    ['project', 'mod'].forEach(kind => {
+      trackingItems(kind).forEach(item => {
+        if (isBuiltinTracking(kind, item)) return;
+        if (String(item.name || '').trim() === source) {
+          if (item.nameEn !== translated) { item.nameEn = translated; changed = true; }
+        }
+        if (String(item.desc || '').trim() === source) {
+          if (item.descEn !== translated) { item.descEn = translated; changed = true; }
+        }
+      });
+    });
+    if (changed) saveTrackingState();
+  }
+  function trackingEmptyText(kind){
+    return kind === 'mod'
+      ? L('还没有 MOD，点下面的添加地址。', 'No MOD entries yet. Use Add address below.')
+      : L('还没有项目，点下面的添加地址。', 'No projects yet. Use Add address below.');
+  }
+  function trackingDisplayName(item){
+    const name = String(item.name || '').trim();
+    if (!isEn()) return name;
+    return String(item.nameEn || tr(name) || name).trim();
+  }
+  function trackingDisplayDesc(item){
+    const desc = String(item.desc || '').trim();
+    if (!desc) return '';
+    if (!isEn()) return desc;
+    return String(item.descEn || tr(desc) || desc).trim();
+  }
+  function trackingRowHtml(item, kind){
+    const url = String(item.url || '').trim();
+    const translatedName = trackingDisplayName(item);
+    const translatedDesc = trackingDisplayDesc(item);
+    const deletable = !isBuiltinTracking(kind, item);
+    return '<div class="tracking-item" data-tracking-id="' + escHtml(item.id) + '">'
+      + '<div class="tracking-name"><strong>' + escHtml(translatedName) + '</strong></div>'
+      + '<div class="tracking-desc">' + escHtml(translatedDesc) + '</div>'
+      + (url
+        ? '<button class="tracking-url" type="button" data-open-url="' + escHtml(url) + '" title="' + escHtml(url) + '">' + escHtml(url) + '</button>'
+        : '<span class="tracking-desc"></span>')
+      + (deletable
+        ? '<button class="tracking-del" type="button" data-tracking-delete="' + escHtml(item.id) + '" title="' + escHtml(L('删除', 'Delete')) + '" aria-label="' + escHtml(L('删除', 'Delete')) + '">×</button>'
+        : '')
+      + '</div>';
+  }
+  function renderTrackingPanels(){
+    ['project', 'mod'].forEach(kind => {
+      const container = document.getElementById(kind + 'TrackingRows');
+      if (!container) return;
+      const items = trackingItems(kind);
+      container.innerHTML = items.length
+        ? items.map(item => trackingRowHtml(item, kind)).join('')
+        : '<div class="tracking-empty">' + escHtml(trackingEmptyText(kind)) + '</div>';
+    });
+    const addProject = document.getElementById('addProjectTracking');
+    const addMod = document.getElementById('addModTracking');
+    if (addProject) addProject.textContent = L('＋ 添加地址', '＋ Add address');
+    if (addMod) addMod.textContent = L('＋ 添加地址', '＋ Add address');
+  }
+  function syncTrackingModalLabels(){
+    const isMod = trackingModalKind === 'mod';
+    const title = document.getElementById('trackingModalTitle');
+    const nameLabel = document.getElementById('trackingFieldNameLabel');
+    const descLabel = document.getElementById('trackingFieldDescLabel');
+    const urlLabel = document.getElementById('trackingFieldUrlLabel');
+    const submit = document.getElementById('trackingModalSubmit');
+    const cancel = document.getElementById('trackingModalCancel');
+    const close = document.getElementById('trackingModalClose');
+    if (title) title.textContent = isMod ? L('添加 MOD 跟踪', 'Add MOD tracking') : L('添加项目跟踪', 'Add project tracking');
+    if (nameLabel) nameLabel.textContent = isMod ? L('MOD 名称', 'MOD name') : L('项目名称', 'Project name');
+    if (descLabel) descLabel.textContent = L('说明', 'Description');
+    if (urlLabel) urlLabel.textContent = L('地址', 'Address');
+    if (submit) submit.textContent = L('添加', 'Add');
+    if (cancel) cancel.textContent = L('取消', 'Cancel');
+    if (close) close.setAttribute('aria-label', L('关闭', 'Close'));
+  }
+  function openTrackingModal(kind){
+    trackingModalKind = kind === 'mod' ? 'mod' : 'project';
+    const modal = document.getElementById('trackingModal');
+    if (!modal) return;
+    const name = document.getElementById('trackingFieldName');
+    const desc = document.getElementById('trackingFieldDesc');
+    const url = document.getElementById('trackingFieldUrl');
+    if (name) name.value = '';
+    if (desc) desc.value = '';
+    if (url) url.value = '';
+    syncTrackingModalLabels();
+    resetTrackingDialogPosition('trackingModal');
+    modal.hidden = false;
+    window.setTimeout(() => { if (name) name.focus(); }, 30);
+  }
+  function closeTrackingModal(){
+    const modal = document.getElementById('trackingModal');
+    if (modal) modal.hidden = true;
+  }
+  function resetTrackingDialogPosition(modalId){
+    const modal = document.getElementById(modalId);
+    const dialog = modal && modal.querySelector('.tracking-dialog');
+    if (!dialog) return;
+    dialog.style.transform = '';
+    dialog.dataset.dragX = '0';
+    dialog.dataset.dragY = '0';
+  }
+  function normalizeTrackingUrl(value){
+    return String(value || '').trim();
+  }
+  function addTrackingItem(){
+    const kind = trackingModalKind;
+    const name = String((document.getElementById('trackingFieldName') || {}).value || '').trim();
+    const desc = String((document.getElementById('trackingFieldDesc') || {}).value || '').trim();
+    const url = normalizeTrackingUrl((document.getElementById('trackingFieldUrl') || {}).value);
+    if (!name) {
+      showToast(L('先填名称。', 'Enter a name first.'));
+      document.getElementById('trackingFieldName')?.focus();
+      return;
+    }
+    if (url && trackingItems(kind).some(item => String(item.url || '').toLowerCase() === url.toLowerCase())) {
+      showToast(L('这个地址已经在清单里了。', 'This address is already in the list.'));
+      return;
+    }
+    trackingState[kind].push({
+      id: 'u-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+      name: name,
+      desc: desc,
+      url: url,
+      builtin: false
+    });
+    saveTrackingState();
+    renderTrackingPanels();
+    closeTrackingModal();
+    ensureDynamicTranslations();
+    showToast(L('已添加。', 'Added.'));
+  }
+  function renderTrackingDeleteModal(){
+    const list = trackingItems(trackingDeleteKind);
+    const item = list.find(entry => String(entry.id) === String(trackingDeleteId));
+    const modal = document.getElementById('trackingDeleteModal');
+    if (!item || !modal) { closeTrackingDeleteModal(); return; }
+    const title = document.getElementById('trackingDeleteTitle');
+    const body = document.getElementById('trackingDeleteBody');
+    const cancel = document.getElementById('trackingDeleteCancel');
+    const confirm = document.getElementById('trackingDeleteConfirm');
+    const close = document.getElementById('trackingDeleteClose');
+    if (title) title.textContent = L('是否删除此页面内容？', 'Delete this entry?');
+    if (cancel) cancel.textContent = L('取消', 'Cancel');
+    if (confirm) confirm.textContent = L('删除', 'Delete');
+    if (close) close.setAttribute('aria-label', L('关闭', 'Close'));
+    if (body) {
+      const rows = [];
+      const displayName = trackingDisplayName(item);
+      const displayDesc = trackingDisplayDesc(item);
+      if (displayName) rows.push('<div class="tracking-delete-name">' + escHtml(displayName) + '</div>');
+      if (displayDesc) rows.push('<div class="tracking-delete-desc">' + escHtml(displayDesc) + '</div>');
+      if (item.url) rows.push('<div class="tracking-delete-url">' + escHtml(item.url) + '</div>');
+      body.innerHTML = rows.join('');
+    }
+  }
+  function openTrackingDeleteModal(kind, id){
+    const item = trackingItems(kind).find(entry => String(entry.id) === String(id));
+    if (!item) return;
+    if (isBuiltinTracking(kind, item)) {
+      showToast(L('内置条目不能删除。', 'Built-in entries cannot be deleted.'));
+      return;
+    }
+    trackingDeleteKind = kind;
+    trackingDeleteId = id;
+    renderTrackingDeleteModal();
+    resetTrackingDialogPosition('trackingDeleteModal');
+    const modal = document.getElementById('trackingDeleteModal');
+    if (modal) modal.hidden = false;
+  }
+  function closeTrackingDeleteModal(){
+    const modal = document.getElementById('trackingDeleteModal');
+    if (modal) modal.hidden = true;
+    trackingDeleteId = null;
+  }
+  function confirmTrackingDelete(){
+    const list = trackingItems(trackingDeleteKind);
+    const index = list.findIndex(entry => String(entry.id) === String(trackingDeleteId));
+    if (index < 0) { closeTrackingDeleteModal(); return; }
+    const item = list[index];
+    if (isBuiltinTracking(trackingDeleteKind, item)) {
+      closeTrackingDeleteModal();
+      return;
+    }
+    list.splice(index, 1);
+    saveTrackingState();
+    renderTrackingPanels();
+    closeTrackingDeleteModal();
+    showToast(L('已删除。', 'Deleted.'));
+  }
+  function bindTrackingUi(){
+    document.getElementById('addProjectTracking')?.addEventListener('click', () => openTrackingModal('project'));
+    document.getElementById('addModTracking')?.addEventListener('click', () => openTrackingModal('mod'));
+    document.getElementById('trackingModalClose')?.addEventListener('click', closeTrackingModal);
+    document.getElementById('trackingModalCancel')?.addEventListener('click', closeTrackingModal);
+    document.getElementById('trackingModalSubmit')?.addEventListener('click', addTrackingItem);
+    document.getElementById('trackingDeleteClose')?.addEventListener('click', closeTrackingDeleteModal);
+    document.getElementById('trackingDeleteCancel')?.addEventListener('click', closeTrackingDeleteModal);
+    document.getElementById('trackingDeleteConfirm')?.addEventListener('click', confirmTrackingDelete);
+    document.getElementById('trackingModal')?.addEventListener('click', (event) => {
+      if (event.target && event.target.id === 'trackingModal') closeTrackingModal();
+    });
+    document.getElementById('trackingDeleteModal')?.addEventListener('click', (event) => {
+      if (event.target && event.target.id === 'trackingDeleteModal') closeTrackingDeleteModal();
+    });
+    bindTrackingDialogDrag('trackingModal');
+    bindTrackingDialogDrag('trackingDeleteModal');
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        closeTrackingModal();
+        closeTrackingDeleteModal();
+      }
+    });
+    ['projectTrackingRows', 'modTrackingRows'].forEach(id => {
+      const container = document.getElementById(id);
+      if (!container) return;
+      container.addEventListener('click', (event) => {
+        const del = event.target && event.target.closest ? event.target.closest('[data-tracking-delete]') : null;
+        if (!del) return;
+        openTrackingDeleteModal(id === 'modTrackingRows' ? 'mod' : 'project', del.dataset.trackingDelete);
+      });
+    });
+  }
+  function bindTrackingDialogDrag(modalId){
+    const modal = document.getElementById(modalId);
+    const dialog = modal && modal.querySelector('.tracking-dialog');
+    const head = dialog && dialog.querySelector('.tracking-dialog-head');
+    if (!dialog || !head) return;
+    let drag = null;
+    head.addEventListener('pointerdown', (event) => {
+      if (event.target && event.target.closest && event.target.closest('button')) return;
+      drag = {
+        startX: event.clientX,
+        startY: event.clientY,
+        baseX: Number(dialog.dataset.dragX || 0),
+        baseY: Number(dialog.dataset.dragY || 0)
+      };
+      if (head.setPointerCapture) {
+        try { head.setPointerCapture(event.pointerId); } catch (e) { }
+      }
+    });
+    head.addEventListener('pointermove', (event) => {
+      if (!drag) return;
+      const x = drag.baseX + (event.clientX - drag.startX);
+      const y = drag.baseY + (event.clientY - drag.startY);
+      dialog.dataset.dragX = String(x);
+      dialog.dataset.dragY = String(y);
+      dialog.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    });
+    const endDrag = () => { drag = null; };
+    head.addEventListener('pointerup', endDrag);
+    head.addEventListener('pointercancel', endDrag);
+  }
+
   var i18nOrigText = new WeakMap();
   var i18nOrigAttr = new WeakMap();
   var I18N_SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, CODE: 1, PRE: 1 };
@@ -2990,6 +3870,8 @@
   function i18nSkip(node) {
     var el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
     if (!el) return false;
+    if (el.closest && el.closest("#trackingDeleteBody")) return true;
+    if (el.closest && el.closest("[data-open-url], .tracking-url, .tracking-delete-url, #addressbar")) return true;
     if (el.closest && el.closest(".lang-switch")) return true;
     return !!I18N_SKIP[el.tagName];
   }
@@ -3080,10 +3962,15 @@
       renderDetail();
       renderVersions();
       renderToolsView();
+      if (typeof renderTrackingPanels === 'function') renderTrackingPanels();
       renderUpdateStatus();
       renderMonitorStatus();
     }
     i18nApplyAll();
+    var trackingModal = document.getElementById('trackingModal');
+    if (trackingModal && !trackingModal.hidden) syncTrackingModalLabels();
+    var trackingDeleteModal = document.getElementById('trackingDeleteModal');
+    if (trackingDeleteModal && !trackingDeleteModal.hidden) renderTrackingDeleteModal();
     var langGroup = document.querySelector('.lang-switch');
     if (langGroup) langGroup.setAttribute('aria-label', L('界面语言', 'Interface language'));
     updateLayerHint();
@@ -3121,6 +4008,14 @@
   });
 
   setLanguage(i18nLang, false);
+
+  document.addEventListener('click', (event) => {
+    const link = event.target && event.target.closest ? event.target.closest('[data-open-url]') : null;
+    if (!link) return;
+    const url = link.dataset.openUrl;
+    if (!url) return;
+    if (!hostPost({cmd:'openUrl', url})) showToast(L('请从 GTA6 启动器打开这个地址。', 'Open this address from the GTA6 Launcher.'));
+  });
 
   const addressbar = $('#addressbar');
   if (addressbar) {
@@ -3204,6 +4099,8 @@
   watchBuildListHeight();
   renderVersions();
   renderToolsView();
+  bindTrackingUi();
+  renderTrackingPanels();
   ensureDynamicTranslations();
   const resetContentScroll = () => {
     const content = $('.content');

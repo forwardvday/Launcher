@@ -198,6 +198,7 @@ namespace GTA6Launcher
         private readonly string repoIntervalFile;
         private readonly string langFile;
         private readonly string settingsFile;
+        private readonly string trackingFile;
         private readonly string backgroundFile;
         private readonly string backgroundRoot;
         private string repoRoot;
@@ -227,7 +228,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.8";
+        private const string LauncherVersion = "1.8.1";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         private string launcherLatestVersion = "";
         private string launcherLatestUrl = "";
@@ -289,6 +290,7 @@ namespace GTA6Launcher
             repoIntervalFile = Path.Combine(Boot.DataDir, "repointerval.txt");
             langFile = Path.Combine(Boot.DataDir, "lang.txt");
             settingsFile = Path.Combine(Boot.DataDir, "settings.txt");
+            trackingFile = Path.Combine(Boot.DataDir, "tracking.json");
             backgroundRoot = Path.Combine(Boot.DataDir, "assets");
             backgroundFile = Path.Combine(backgroundRoot, "background.jpg");
             repoRoot = @"D:\下载\源码仓库";
@@ -933,6 +935,18 @@ namespace GTA6Launcher
                 msg["repoInterval"] = repoIntervalSeconds;
                 msg["repo"] = Directory.Exists(repoRoot) ? repoRoot : "";
                 msg["lang"] = uiLang;
+                try
+                {
+                    if (File.Exists(trackingFile))
+                    {
+                        string raw = File.ReadAllText(trackingFile, Encoding.UTF8);
+                        if (!string.IsNullOrWhiteSpace(raw)) msg["tracking"] = json.Deserialize<Dictionary<string, object>>(raw);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Boot.Trace("load tracking fail " + ex);
+                }
                 web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
             }
             catch { }
@@ -1109,6 +1123,11 @@ namespace GTA6Launcher
                     OpenToolPath(msg.ContainsKey("path") ? Convert.ToString(msg["path"]) : "");
                     return;
                 }
+                if (cmd == "openUrl")
+                {
+                    OpenExternalUrl(msg.ContainsKey("url") ? Convert.ToString(msg["url"]) : "");
+                    return;
+                }
                 if (cmd == "pickFolder")
                 {
                     PickFolder(msg.ContainsKey("kind") ? Convert.ToString(msg["kind"]) : "");
@@ -1116,6 +1135,21 @@ namespace GTA6Launcher
                 }
                 if (cmd == "pickBackground") { PickBackground(); return; }
                 if (cmd == "resetBackground") { ResetBackground(); return; }
+                if (cmd == "saveTracking")
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(Boot.DataDir);
+                        object payload = msg.ContainsKey("tracking") ? msg["tracking"] : null;
+                        if (payload != null)
+                            File.WriteAllText(trackingFile, json.Serialize(payload), new UTF8Encoding(false));
+                    }
+                    catch (Exception ex)
+                    {
+                        Boot.Trace("save tracking fail " + ex);
+                    }
+                    return;
+                }
                 if (cmd == "setSetting")
                 {
                     string key = msg.ContainsKey("key") ? Convert.ToString(msg["key"]) : "";
@@ -1432,12 +1466,10 @@ namespace GTA6Launcher
             {
                 for (int i = 0; i < entries.Count; i++) entries[i]["amd"] = true;
             }
-            // 已知项目先用已经实测稳定的内置热键表；表里没有热键，
-            // 或者项目本身没认出来时，才去扫层目录里的说明、README、配置和启动脚本。
+            // 内置表作为底稿，层目录里的 README、版本说明、配置和启动脚本里
+            // 找到的热键再合并进来；包内说明更新后能直接补上新键。
             List<Dictionary<string, object>> knownHotkeys = Hotkeys(key);
-            List<Dictionary<string, object>> hotkeys = knownHotkeys.Count > 0
-                ? knownHotkeys
-                : scan.Hotkeys;
+            List<Dictionary<string, object>> hotkeys = MergeHotkeys(knownHotkeys, scan.Hotkeys);
             bool configured = IsLayerConfigured(dir);
             bool hasDlss = HasLayerLibrary(dir, "dlss", "nvngx_dlss.dll");
             bool hasStreamline = HasLayerLibrary(dir, "streamline", "sl.dlss_g.dll");
@@ -1730,7 +1762,22 @@ namespace GTA6Launcher
                     list.Add(item);
                 }
             }
+            list.Sort((a, b) =>
+            {
+                int oa = HotkeyOrder(Convert.ToString(a["key"]));
+                int ob = HotkeyOrder(Convert.ToString(b["key"]));
+                if (oa != ob) return oa.CompareTo(ob);
+                return string.Compare(Convert.ToString(a["key"]), Convert.ToString(b["key"]), StringComparison.OrdinalIgnoreCase);
+            });
             return list;
+        }
+
+        private static int HotkeyOrder(string key)
+        {
+            Match m = Regex.Match((key ?? "").Trim(), @"^F(\d+)$", RegexOptions.IgnoreCase);
+            if (m.Success) return int.Parse(m.Groups[1].Value);
+            if ((key ?? "").IndexOf("Ctrl", StringComparison.OrdinalIgnoreCase) >= 0) return 1000;
+            return 500;
         }
 
         private sealed class UpdateInfo
@@ -2708,7 +2755,46 @@ namespace GTA6Launcher
         private static List<Dictionary<string, object>> Hotkeys(string key)
         {
             List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
-            if (key == "revictory") return list;
+            if (key == "revictory")
+            {
+                list.Add(Key("F1", "战术菜单"));
+                list.Add(Key("F3", "遥测面板"));
+                list.Add(Key("F5", "硬件光追"));
+                list.Add(Key("F6", "灯光调暗"));
+                list.Add(Key("F7", "灯光调亮"));
+                list.Add(Key("F8", "折痕阴影"));
+                list.Add(Key("F9", "灯光重置"));
+                list.Add(Key("F12", "无边框"));
+                return list;
+            }
+            if (key == "vilauncher")
+            {
+                list.Add(Key("Ctrl+Shift+H", "游戏内栏"));
+                return list;
+            }
+            if (key == "dilih")
+            {
+                list.Add(Key("F9", "性能面板"));
+                list.Add(Key("F10", "设置菜单"));
+                list.Add(Key("F1", "面板切换"));
+                list.Add(Key("F7", "第一人称"));
+                return list;
+            }
+            if (key == "mandy")
+            {
+                list.Add(Key("F1", "设置菜单"));
+                list.Add(Key("F3", "性能面板"));
+                list.Add(Key("F4", "修改器菜单"));
+                return list;
+            }
+            if (key == "sixmoon")
+            {
+                list.Add(Key("F1", "设置菜单"));
+                list.Add(Key("F3", "性能面板"));
+                list.Add(Key("F4", "修改器菜单"));
+                list.Add(Key("F8", "日志标记"));
+                return list;
+            }
             if (key == "darner")
             {
                 list.Add(Key("F1", "设置菜单"));
@@ -2743,6 +2829,7 @@ namespace GTA6Launcher
             {
                 list.Add(Key("F9", "监控窗"));
                 list.Add(Key("F10", "设置菜单"));
+                if (key == "gimzzy") list.Add(Key("F6", "第一人称"));
                 return list;
             }
             return list;
@@ -2975,8 +3062,8 @@ namespace GTA6Launcher
                     if (line.StartsWith("热键") || line.Contains("热键：")) continue;
                     line = line.TrimStart('-', '*', ' ');
                     string lower = line.ToLowerInvariant();
-                    if (lower.StartsWith("类型：") || lower.StartsWith("作用：") || lower.StartsWith("说明：")
-                        || lower.StartsWith("功能：") || lower.StartsWith("内容："))
+                    if (lower.StartsWith("类型：") || lower.StartsWith("作用：") || lower.StartsWith("性质：")
+                        || lower.StartsWith("说明：") || lower.StartsWith("功能：") || lower.StartsWith("内容："))
                     {
                         int i = line.IndexOf('：');
                         if (i >= 0 && i + 1 < line.Length)
@@ -2992,7 +3079,9 @@ namespace GTA6Launcher
                     {
                         string line = raw.Trim().TrimStart('-', '*', ' ');
                         if (line.Length < 4 || line.StartsWith("#")) continue;
-                        if (line.StartsWith("类型：") || line.StartsWith("作用：") || line.StartsWith("热键")) continue;
+                        if (line.StartsWith("类型：") || line.StartsWith("作用：") || line.StartsWith("性质：")
+                            || line.StartsWith("说明：") || line.StartsWith("功能：") || line.StartsWith("内容：")
+                            || line.StartsWith("来源：") || line.StartsWith("热键")) continue;
                         summary = line;
                         break;
                     }
@@ -3880,9 +3969,7 @@ namespace GTA6Launcher
                     string name = Path.GetFileName(fs[i]).ToLowerInvariant();
                     string ext = Path.GetExtension(name);
                     if (name == "readme" || name.StartsWith("readme.") ||
-                        ext == ".txt" || ext == ".md" || ext == ".ini" ||
-                        ext == ".cfg" || ext == ".json" || ext == ".ps1" ||
-                        ext == ".cmd" || ext == ".bat")
+                        ext == ".txt" || ext == ".md" || ext == ".ini" || ext == ".cfg")
                         files.Add(fs[i]);
                 }
                 string[] subs = Directory.GetDirectories(dir);
@@ -3927,7 +4014,10 @@ namespace GTA6Launcher
             if (key == "F2" || key == "F9") return hud ? "HUD" : (settings ? "设置菜单" : "监控窗");
             if (key == "F3") return hud ? "性能面板" : (settings ? "设置菜单" : "");
             if (key == "F4") return (settings || lower.Contains("修改器") || lower.Contains("trainer")) ? "修改器菜单" : "";
+            if (key == "F5") return lower.Contains("ray tracing") || lower.Contains("ray-tracing") ? "光线追踪" : "";
+            if (key == "F6") return first ? "第一人称" : "";
             if (key == "F7") return first ? "第一人称" : "";
+            if (key == "F8") return lower.Contains("bug") || lower.Contains("日志") || lower.Contains("log") ? "日志标记" : "";
             if (key == "F10") return "设置菜单";
             return "";
         }
@@ -4320,8 +4410,8 @@ namespace GTA6Launcher
 
             string how = string.Equals(Path.GetExtension(info.PackagePath), ".exe", StringComparison.OrdinalIgnoreCase)
                 && key != "darner"
-                ? "做法是替换单文件启动程序；目录名只在原来是版本格式且这次升级时改数字，配置保留。"
-                : "做法是解压覆盖：新包文件写进当前目录，options.ini、game-dir.txt、bindings.ini 和 data/cache 保留；目录名只在原来是版本格式且这次升级时改数字。";
+                ? "做法是替换单文件启动程序；目录名只在原来是版本格式且这次升级时改数字，配置存档和缓存保留。"
+                : "做法是解压覆盖：新包文件写进当前目录，options.ini、game-dir.txt、bindings.ini 和 data/cache 保留；目录名只在原来是版本格式且这次升级时改数字；配置存档和缓存保留。";
             string targetLabel = info.Version + (info.Test ? "（测试）" : "");
             DialogResult r = MessageBox.Show(
                 "把 " + family + " 从 " + installedVersion + " 更新到 " + targetLabel + "？\r\n\r\n" + how,
@@ -5047,6 +5137,18 @@ namespace GTA6Launcher
                 Process.Start(psi);
             }
             catch (Exception ex) { Toast("打开目录失败：" + ex.Message); }
+        }
+
+        private void OpenExternalUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) { Toast("地址是空的。"); return; }
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(url.Trim());
+                psi.UseShellExecute = true;
+                Process.Start(psi);
+            }
+            catch (Exception ex) { Toast("打开浏览器失败：" + ex.Message); }
         }
 
         private void OpenLayersRoot()

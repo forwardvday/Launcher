@@ -1,15 +1,36 @@
 # Launcher
 
-Game launcher V1.8 for Windows.
+Game launcher V1.8.1 for Windows.
 
 ## Download
 
-Download `launcher-v1.8.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.8.1.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
 - `launcher.exe` - launcher application
 - `latest.json` - update manifest
+
+## What's new in 1.8.1
+
+Updated:
+
+- In-game hotkeys for all 16 installed builds are now complete and corrected. ReVIctory, VILauncher, Mandy, sixmoon, Gimzzy and LarpCity-dilih now show the right keys.
+- Hotkeys are displayed from left to right in number order, F1 through F12.
+- Tools & Patches keeps tool and folder names unchanged. Only descriptions are translated, and the language follows the interface.
+- Project and MOD tracking follows the interface language. Chinese stays Chinese in the Chinese launcher; Chinese text is translated only in the English launcher. Addresses are never translated.
+- The repository monitor now downloads new test builds together with stable builds. A test build is kept only while it is newer than the stable version and is removed after the stable version catches up.
+- The update prompt now states that configuration, saves and cache are kept.
+
+Fixed:
+
+- Descriptions no longer stay in the wrong language after switching languages.
+- The GIMZZY card now shows its actual description instead of the source line.
+- The Manage button now opens one folder instead of two.
+- The address field accepts any text, saves it as entered, and opens it with the default browser.
+- Addresses are no longer translated when the interface language changes.
+- The delete confirmation now uses the same language as the entry list.
+- Hotkeys are no longer read from unrelated package scripts.
 
 ## Features
 
