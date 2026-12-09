@@ -232,7 +232,7 @@ namespace GTA6Launcher
         private const string LauncherVersion = "1.8.1";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         // 部署 CloudBase 后把 usageReport 的 HTTPS 地址填在这里；留空时只本地计数，不上传。
-        private const string UsageReportUrl = "";
+        private const string UsageReportUrl = "https://github-launcher-d0fe69ep088bc347-1319284605.ap-shanghai.app.tcloudbase.com/usageReport";
         private string installId = "";
         private long launchCount;
         private long reportedLaunchCount;
