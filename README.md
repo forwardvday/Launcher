@@ -1,15 +1,23 @@
 # Launcher
 
-Game launcher V1.8.1 for Windows.
+Game launcher V1.8.2 for Windows.
 
 ## Download
 
-Download `launcher-v1.8.1.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.8.2.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
 - `launcher.exe` - launcher application
 - `latest.json` - update manifest
+
+## What's new in 1.8.2
+
+Fixed:
+
+- A game started with the console hidden could be closed about ten minutes after launch. On builds where the title runs inside the layer's own process (the LARP family), the launch watchdog never saw a separate game process and took the running game for a stale console. It now recognises the layer process, leaves a running game alone, and only cleans up a console that really has nothing running under it.
+- Packages whose README opens with HTML or badge markup showed that markup as the project name and a broken badge (Thanos-Larp was one). The name and the badge initials are now cleaned, and a name that is only markup falls back to the folder name.
+- In-game hotkey labels are now read from the package's own key table instead of the wording around it. Keys listed together are no longer all labelled the same action, and every key the package lists is shown, including the last of the F row.
 
 ## What's new in 1.8.1
 

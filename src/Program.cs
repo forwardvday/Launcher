@@ -229,7 +229,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.8.1";
+        private const string LauncherVersion = "1.8.2";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         // 部署 CloudBase 后把 usageReport 的 HTTPS 地址填在这里；留空时只本地计数，不上传。
         private const string UsageReportUrl = "https://github-launcher-d0fe69ep088bc347-1319284605.ap-shanghai.app.tcloudbase.com/usageReport";
@@ -3343,6 +3343,10 @@ namespace GTA6Launcher
         private static string DefaultBadge(string family)
         {
             string name = (family ?? "").Trim();
+            // 名字前面可能带标点或 HTML 残渣，先跳到第一个字母/数字再取徽标。
+            int start = 0;
+            while (start < name.Length && !char.IsLetterOrDigit(name[start])) start++;
+            if (start > 0) name = name.Substring(start).Trim();
             if (name.Length == 0) return "";
             char first = name[0];
             bool firstLetter = (first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z');
@@ -3736,6 +3740,9 @@ namespace GTA6Launcher
                     string line = lines[j].Trim().TrimStart('\uFEFF');
                     if (line.Length == 0) continue;
                     if (line.StartsWith("```")) continue;
+                    // README 开头常是 HTML 居中块、徽章、图片和分隔线，
+                    // 这些不是标题，跳过继续往下找真正的项目名。
+                    if (IsMarkupLine(line)) continue;
                     if (!LooksLikeProjectTitle(lines, j)) break;
                     string cleaned = CleanProjectName(line.TrimStart('#').Trim());
                     if (cleaned.Length >= 2) return cleaned;
@@ -3745,12 +3752,28 @@ namespace GTA6Launcher
             return "";
         }
 
+        /// <summary>
+        /// README 里的 HTML 标签、图片、徽章、引用块和分隔线不是项目名，
+        /// 识别时整行跳过，避免把 "&lt;div align=\"center\"&gt;" 当成项目名和字母徽标。
+        /// </summary>
+        private static bool IsMarkupLine(string line)
+        {
+            string s = (line ?? "").Trim();
+            if (s.Length == 0) return true;
+            char c = s[0];
+            if (c == '<' || c == '>' || c == '|' || c == '!' || c == '[' || c == '`') return true;
+            if (c == '*' && s.Length > 1 && s[1] == '*') return true;
+            if (c == '-' && Regex.IsMatch(s, @"^-{3,}$")) return true;
+            if (c == '=' && Regex.IsMatch(s, @"^={3,}$")) return true;
+            if (c == '~' && Regex.IsMatch(s, @"^~{3,}$")) return true;
+            return false;
+        }
+
         private static bool LooksLikeProjectTitle(string[] lines, int index)
         {
             string line = lines[index].Trim().TrimStart('\uFEFF');
             if (line.Length == 0) return false;
-            if (line.StartsWith("#")) return true;
-            if (index + 1 < lines.Length)
+            if (line.StartsWith("#")) return true;            if (index + 1 < lines.Length)
             {
                 string next = lines[index + 1].Trim();
                 if (next.Length >= 3 && Regex.IsMatch(next, @"^[=\-_*#~]{3,}$")) return true;
@@ -3826,6 +3849,9 @@ namespace GTA6Launcher
             if (version.Success && version.Index > 0)
                 s = s.Substring(0, version.Index).TrimEnd('-', '_', ' ', ':');
             s = s.Trim('=', '-', '_', '*', '#', ' ', ':');
+            // HTML 残渣（如 <div align="center">）不算项目名；没有字母数字的也不算。
+            if (s.IndexOf('<') >= 0 || s.IndexOf('>') >= 0) return "";
+            if (!Regex.IsMatch(s, @"[\p{L}\p{N}]")) return "";
             if (s.Length > 48) s = s.Substring(0, 48).Trim();
             if (s.Length == 0) return "";
             string lower = s.ToLowerInvariant();
@@ -4062,6 +4088,8 @@ namespace GTA6Launcher
                         string line = lines[j].Trim();
                         if (line.Length == 0 || line.Length > 220) continue;
                         string lower = line.ToLowerInvariant();
+                        // README 里「| 按键 | 作用 |」表格最准，先按表格逐行取键位和作用，再走关键词兜底。
+                        if (TryReadHotkeyTableRow(line, list)) continue;
                         if (!HasHotkeyContext(lower)) continue;
                         MatchCollection ms = rx.Matches(line);
                         for (int k = 0; k < ms.Count; k++)
@@ -4141,6 +4169,69 @@ namespace GTA6Launcher
             return "";
         }
 
+        /// <summary>
+        /// 读 README 里的键位表格：「| 按键 | 作用 |」。按键格可以有多个键、作用格用 "/" 分行，
+        /// 键和作用数量一致时一一对应，否则这一行共用同一个作用。这样不用给每个项目写死标签。
+        /// </summary>
+        private static bool TryReadHotkeyTableRow(string line, List<Dictionary<string, object>> list)
+        {
+            string s = (line ?? "").Trim();
+            if (s.Length < 5 || s[0] != '|') return false;
+            if (Regex.IsMatch(s, @"^\|[\s:\-\|]+\|$")) return false;
+            string[] cells = s.Trim('|').Split('|');
+            if (cells.Length < 2) return false;
+            string keyCell = cells[0].Trim();
+            string actCell = cells[1].Trim();
+            if (keyCell.Length == 0 || actCell.Length == 0) return false;
+
+            List<string> allKeys = new List<string>();
+            MatchCollection km = Regex.Matches(keyCell, @"\bF(?:[1-9]|1[0-2])\b", RegexOptions.IgnoreCase);
+            for (int i = 0; i < km.Count; i++)
+            {
+                string k = km[i].Value.ToUpperInvariant();
+                if (!allKeys.Contains(k)) allKeys.Add(k);
+            }
+            if (allKeys.Count == 0) return false;
+
+            string action = Regex.Replace(actCell, @"\[([^\]]*)\]\([^)]*\)", "$1");
+            action = action.Replace("`", "").Replace("**", "").Trim();
+            string[] parts = action.Split(new string[] { " / " }, StringSplitOptions.RemoveEmptyEntries);
+            // 按键格和作用格数量一致时按顺序一一对应，多键共用一个作用时整行同一个标签。
+            bool paired = parts.Length == allKeys.Count && allKeys.Count > 1;
+
+            bool added = false;
+            for (int i = 0; i < allKeys.Count; i++)
+            {
+                string key = allKeys[i];
+                string text = paired ? parts[i].Trim() : action;
+                string label = HotkeyActionLabel(text);
+                if (label.Length == 0) continue;
+                AddHotkey(list, key, label);
+                added = true;
+            }
+            return added;
+        }
+
+        private static string HotkeyActionLabel(string action)
+        {
+            string a = (action ?? "").Trim().ToLowerInvariant();
+            if (a.Length == 0) return "";
+            if (a.Contains("cheat menu")) return "作弊菜单";
+            if (a.Contains("settings")) return "设置菜单";
+            if (a.Contains("keybind")) return "键位";
+            if (a.Contains("telemetry") || a.Contains("performance") || a.Contains("overlay")) return "性能监控";
+            if (a.Contains("first-person") || a.Contains("first person")) return "第一人称";
+            if (a.Contains("ghost")) return "幽灵观察";
+            if (a.Contains("clean recording")) return "净屏录制";
+            if (a.Contains("noclip")) return "穿墙";
+            if (a.Contains("auto-center") || a.Contains("auto center")) return "镜头回正";
+            if (a.Contains("mouse capture")) return "鼠标直采";
+            if (a.Contains("hud")) return "HUD";
+            if (a.Contains("map")) return "地图";
+            if (a.Contains("menu")) return "菜单";
+            return "";
+        }
+
         private static void AddHotkey(List<Dictionary<string, object>> list, string key, string label)
         {
             if (label.Length == 0) return;
@@ -4166,7 +4257,7 @@ namespace GTA6Launcher
             if (label == "设置菜单") return 2;
             if (label == "HUD") return 2;
             if (label == "监控窗") return 1;
-            return 0;
+            return label.Length > 0 ? 5 : 0;
         }
 
         private static string LayerBodyRoot(string dir)
@@ -5147,6 +5238,15 @@ namespace GTA6Launcher
                         {
                             // 隐藏启动十分钟还没看到游戏，说明它不是正常游戏启动链，
                             // 不再保留这个隐藏 cmd，避免永久占着兼容层目录。
+                            // 但动手前再确认一次：只要兼容层进程还活着（larp/darner），
+                            // 就当成游戏在跑，绝不连带把它杀掉。
+                            int still = FindGameStartedAfter(w.Started);
+                            if (still != 0)
+                            {
+                                w.GamePid = still;
+                                continue;
+                            }
+                            Boot.Trace("watch: no game process after 10 min, killing cmd tree pid " + w.CmdPid);
                             KillProcessTree(w.CmdPid);
                             launchWatches.RemoveAt(i);
                         }
@@ -5179,26 +5279,37 @@ namespace GTA6Launcher
 
         private static int FindGameStartedAfter(DateTime started)
         {
-            try
+            // 兼容层的游戏不一定以 game_scarlett_master 这个进程名出现：
+            // LARP 系是把标题 exe 读进 larp.exe 里跑，Darner 是 darner.exe，
+            // 所以只认一个名字会永远找不到游戏，十分钟后被当成“无效启动”杀掉。
+            string[] names = new string[] { "game_scarlett_master", "larp", "darner", "gta6" };
+            for (int n = 0; n < names.Length; n++)
             {
-                Process[] ps = Process.GetProcessesByName("game_scarlett_master");
                 try
                 {
-                    for (int i = 0; i < ps.Length; i++)
+                    Process[] ps = Process.GetProcessesByName(names[n]);
+                    try
                     {
-                        try
+                        for (int i = 0; i < ps.Length; i++)
                         {
-                            if (ps[i].StartTime >= started.AddSeconds(-2)) return ps[i].Id;
+                            try
+                            {
+                                if (ps[i].StartTime >= started.AddSeconds(-2))
+                                {
+                                    Boot.Trace("watch: game process " + names[n] + " pid " + ps[i].Id);
+                                    return ps[i].Id;
+                                }
+                            }
+                            catch { }
                         }
-                        catch { }
+                    }
+                    finally
+                    {
+                        for (int i = 0; i < ps.Length; i++) { try { ps[i].Dispose(); } catch { } }
                     }
                 }
-                finally
-                {
-                    for (int i = 0; i < ps.Length; i++) { try { ps[i].Dispose(); } catch { } }
-                }
+                catch { }
             }
-            catch { }
             return 0;
         }
 
