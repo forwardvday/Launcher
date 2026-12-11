@@ -1,6 +1,6 @@
 {
-  "version": "1.8.3",
-  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8.3/launcher-v1.8.3.zip",
-  "sha256": "3FCDDE939805F670C838EA015D2B1F83781117AEF793B5A0B3B641ECE46D2136",
-  "notes": "Launcher V1.8.3 update.\n\nUpdated\n- Test builds now show the exact test build number, for example v1.3.1-rc.4, in the build list, the update chip and the update button. The installed version reads the same suffix from the package metadata.\n- Built-in Project tracking and MOD tracking entries can now be removed with the same × control as user-added entries, and the removal is kept after restart.\n- VODKA is treated as a dual NVIDIA/AMD layer instead of AMD-only, with its fixed F5/F6/F7/F8/F9/F10 hotkey row.\n- ReVIctory and ReVictory-RDNA3 executables are recognized for update checks.\n\nFixed\n- Version parsing accepts one-, two- and three-part versions plus rc/test suffixes, and updates write an explicit version marker so a freshly installed test build does not keep offering the same update."
+  "version": "1.8.4",
+  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8.4/launcher-v1.8.4.zip",
+  "sha256": "5FE2787BE2853C7FCF4B22A8964AF2A1C7BC72CD17BB62A088A433A332C1031B",
+  "notes": "Launcher V1.8.4 update.\n\nUpdated\n- LarpCity NVIDIA, AMD and Intel Arc packages are now tracked as separate variants. The launcher reads the package build manifest first, falls back to the folder name, and only offers updates from the same variant, so an AMD or Arc package cannot overwrite a NVIDIA installation, and vice versa.\n- LarpCity AMD and Intel Arc builds are labelled correctly in the build list, including versions such as AMD v1.3.1 and ARC v1.3.1.\n\nFixed\n- A LarpCity Intel Arc build is no longer marked as AMD when the package carries a stale AMD README; the build manifest is authoritative."
 }

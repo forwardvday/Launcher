@@ -229,7 +229,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.8.3";
+        private const string LauncherVersion = "1.8.4";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         // 部署 CloudBase 后把 usageReport 的 HTTPS 地址填在这里；留空时只本地计数，不上传。
         private const string UsageReportUrl = "https://github-launcher-d0fe69ep088bc347-1319284605.ap-shanghai.app.tcloudbase.com/usageReport";
@@ -1553,6 +1553,8 @@ namespace GTA6Launcher
                     key = KeyFor(family, name);
                 }
             }
+            if (string.Equals(family, "LarpCity", StringComparison.OrdinalIgnoreCase))
+                key = LarpCityVariantKey(dir, name, key);
             bool folderAmd = key.EndsWith("-amd", StringComparison.OrdinalIgnoreCase);
             bool docsAmd = DocsLookAmd(dir, scan.Root);
 
@@ -1582,6 +1584,7 @@ namespace GTA6Launcher
             bool versionAmd = IsAmd(version) || Regex.IsMatch(version ?? "", @"^\s*AMD\b", RegexOptions.IgnoreCase);
             bool neutralGpu = IsNeutralGpuKey(key);
             bool isAmd = !neutralGpu && (folderAmd || docsAmd || versionAmd || (entries.Count > 0 && allEntryAmd));
+            bool isArc = string.Equals(key, "larpcity-arc", StringComparison.OrdinalIgnoreCase);
             if (neutralGpu)
             {
                 // VODKA 是 NVIDIA/AMD 双支持，不是 AMD 专用。
@@ -1631,7 +1634,7 @@ namespace GTA6Launcher
             layer["familyKey"] = key;
             layer["badge"] = Badge(family, key, known ? name : family);
             layer["smallBadge"] = family.StartsWith("CNF") || family == "DelusionFix";
-            layer["version"] = DisplayVersionLabel(version, isAmd);
+            layer["version"] = DisplayVersionLabel(version, isAmd, isArc);
             layer["exactVersion"] = BuildExact(dir, shownVersion);
             layer["desc"] = desc;
             layer["projectName"] = projectName;
@@ -1666,7 +1669,7 @@ namespace GTA6Launcher
             layer["updateAvailable"] = update != null;
             layer["latestVersion"] = update != null
                 ? DisplayUpdateLabel(update, isAmd)
-                : DisplayVersionLabel(version, isAmd);
+                : DisplayVersionLabel(version, isAmd, isArc);
             layer["latestPackage"] = update != null ? update.PackagePath : "";
             layer["updateNote"] = update != null ? "本地源码仓库已有 " + DisplayUpdateLabel(update, isAmd) : "";
             return layer;
@@ -2057,7 +2060,7 @@ namespace GTA6Launcher
             if (key == "larp") mapped = Path.Combine(root, "LARP");
             else if (key == "larp-amd") mapped = Path.Combine(root, "LARP");
             else if (key == "larp-linux") mapped = Path.Combine(root, "LARP");
-            else if (key == "larpcity" || key == "larpcity-amd") mapped = Path.Combine(root, "LarpCity");
+            else if (key == "larpcity" || key == "larpcity-amd" || key == "larpcity-arc") mapped = Path.Combine(root, "LarpCity");
             else if (key == "dilih")
             {
                 string larpCityDilih = Path.Combine(root, "LarpCity-dilih");
@@ -2349,7 +2352,7 @@ namespace GTA6Launcher
         private static bool IsKnownPackageKey(string key)
         {
             return key == "larp" || key == "larp-amd" || key == "larp-linux"
-                || key == "larpcity" || key == "larpcity-amd" || key == "dilih"
+                || key == "larpcity" || key == "larpcity-amd" || key == "larpcity-arc" || key == "dilih"
                 || key == "cnf" || key == "nerr" || key == "darner"
                 || key == "delusion" || key == "gimzzy"
                 || key == "oceandrive" || key == "vertex" || key == "revictory"
@@ -2452,11 +2455,22 @@ namespace GTA6Launcher
                 return name.StartsWith("LarpCity-v", StringComparison.OrdinalIgnoreCase)
                     && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0
+                    && name.IndexOf("-arc-", StringComparison.OrdinalIgnoreCase) < 0
+                    && name.IndexOf("intel", StringComparison.OrdinalIgnoreCase) < 0
                     && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
             if (key == "larpcity-amd")
                 return name.StartsWith("LarpCity-v", StringComparison.OrdinalIgnoreCase)
                     && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) >= 0
+                    && name.IndexOf("-arc-", StringComparison.OrdinalIgnoreCase) < 0
+                    && name.IndexOf("intel", StringComparison.OrdinalIgnoreCase) < 0
+                    && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "larpcity-arc")
+                return name.StartsWith("LarpCity-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("-amd-", StringComparison.OrdinalIgnoreCase) < 0
+                    && (name.IndexOf("-arc-", StringComparison.OrdinalIgnoreCase) >= 0
+                        || name.IndexOf("intel", StringComparison.OrdinalIgnoreCase) >= 0)
                     && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
             if (key == "dilih")
                 return name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
@@ -2553,8 +2567,41 @@ namespace GTA6Launcher
         {
             a = StripV(a);
             b = StripV(b);
-            string[] pa = a.Split(new char[] { '.', '-' }, StringSplitOptions.RemoveEmptyEntries);
-            string[] pb = b.Split(new char[] { '.', '-' }, StringSplitOptions.RemoveEmptyEntries);
+            string coreA, preA, coreB, preB;
+            SplitVersionPart(a, out coreA, out preA);
+            SplitVersionPart(b, out coreB, out preB);
+
+            int core = CompareVersionCore(coreA, coreB);
+            if (core != 0) return core;
+
+            bool hasA = preA.Length > 0;
+            bool hasB = preB.Length > 0;
+            if (!hasA && !hasB) return 0;
+            // 同版本号时，无后缀的正式版必须高于 rc/test 等测试版。
+            if (!hasA) return 1;
+            if (!hasB) return -1;
+            return ComparePrerelease(preA, preB);
+        }
+
+        private static void SplitVersionPart(string value, out string core, out string pre)
+        {
+            int dash = value.IndexOf('-');
+            if (dash < 0)
+            {
+                core = value;
+                pre = "";
+            }
+            else
+            {
+                core = value.Substring(0, dash);
+                pre = value.Substring(dash + 1);
+            }
+        }
+
+        private static int CompareVersionCore(string a, string b)
+        {
+            string[] pa = a.Split('.');
+            string[] pb = b.Split('.');
             int n = Math.Max(pa.Length, pb.Length);
             for (int i = 0; i < n; i++)
             {
@@ -2571,6 +2618,45 @@ namespace GTA6Launcher
                 int c = string.Compare(x, y, StringComparison.OrdinalIgnoreCase);
                 if (c != 0) return c > 0 ? 1 : -1;
             }
+            return 0;
+        }
+
+        private static int ComparePrerelease(string a, string b)
+        {
+            string[] pa = a.Split(new char[] { '.', '-' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] pb = b.Split(new char[] { '.', '-' }, StringSplitOptions.RemoveEmptyEntries);
+            int n = Math.Max(pa.Length, pb.Length);
+            for (int i = 0; i < n; i++)
+            {
+                string x = i < pa.Length ? pa[i] : "";
+                string y = i < pb.Length ? pb[i] : "";
+                int rx = PrereleaseRank(x);
+                int ry = PrereleaseRank(y);
+                if (rx != ry) return rx > ry ? 1 : -1;
+
+                long xi, yi;
+                bool xn = long.TryParse(x, out xi);
+                bool yn = long.TryParse(y, out yi);
+                if (xn && yn)
+                {
+                    if (xi != yi) return xi > yi ? 1 : -1;
+                    continue;
+                }
+                int c = string.Compare(x, y, StringComparison.OrdinalIgnoreCase);
+                if (c != 0) return c > 0 ? 1 : -1;
+            }
+            return 0;
+        }
+
+        private static int PrereleaseRank(string token)
+        {
+            string s = (token ?? "").ToLowerInvariant();
+            if (s.StartsWith("rc")) return 50;
+            if (s.StartsWith("beta")) return 40;
+            if (s.StartsWith("alpha")) return 30;
+            if (s.StartsWith("preview")) return 20;
+            if (s.StartsWith("test")) return 10;
+            if (s.StartsWith("nightly")) return 5;
             return 0;
         }
 
@@ -2966,7 +3052,7 @@ namespace GTA6Launcher
                 return list;
             }
             if (key == "foxhound") { list.Add(Key("F1", "设置菜单")); return list; }
-            if (key == "larpcity" || key == "larpcity-amd")
+            if (key == "larpcity" || key == "larpcity-amd" || key == "larpcity-arc")
             {
                 list.Add(Key("F9", "性能面板"));
                 list.Add(Key("F10", "设置菜单"));
@@ -3010,7 +3096,7 @@ namespace GTA6Launcher
         {
             List<string> t = new List<string>();
             if (key == "larp" || key == "larp-amd" || key == "larp-linux") { t.Add("worldsmith"); t.Add("vcpd"); t.Add("dlc"); t.Add("hdr"); return t; }
-            if (key == "larpcity" || key == "larpcity-amd") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); t.Add("menyoo"); return t; }
+            if (key == "larpcity" || key == "larpcity-amd" || key == "larpcity-arc") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); t.Add("menyoo"); return t; }
             if (key == "cnf") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); return t; }
             if (key == "nerr") { t.Add("worldsmith"); t.Add("swap"); t.Add("vcpd"); t.Add("dlc"); t.Add("hdr"); return t; }
             if (key == "delusion") { t.Add("worldsmith"); t.Add("dlc"); t.Add("hdr"); return t; }
@@ -3313,7 +3399,7 @@ namespace GTA6Launcher
         private static string Tag(string key)
         {
             if (key == "larp" || key == "larp-amd" || key == "larp-linux") return "上游原版";
-            if (key == "larpcity" || key == "larpcity-amd") return "LarpCity 整合";
+            if (key == "larpcity" || key == "larpcity-amd" || key == "larpcity-arc") return "LarpCity 整合";
             if (key == "cnf") return "CNF 整合";
             if (key == "nerr") return "GUI 启动器";
             if (key == "delusion") return "画质修正";
@@ -3328,7 +3414,7 @@ namespace GTA6Launcher
         private static string Accent(string key)
         {
             if (key == "larp" || key == "larp-amd" || key == "larp-linux") return "#41e6ff";
-            if (key == "larpcity" || key == "larpcity-amd") return "#41e6ff";
+            if (key == "larpcity" || key == "larpcity-amd" || key == "larpcity-arc") return "#41e6ff";
             if (key == "dilih") return "#ff84b0";
             if (key == "cnf") return "#ff4d9d";
             if (key == "nerr") return "#5ce1a2";
@@ -3518,6 +3604,30 @@ namespace GTA6Launcher
                 || name.IndexOf("_amd", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        private static bool IsArc(string name)
+        {
+            return Regex.IsMatch(name ?? "", @"(?i)(^|[-_ ])(arc|intel)(?=$|[-_ .])");
+        }
+
+        // LarpCity 同一版本会同时发 NVIDIA、AMD、Intel Arc 三个包。
+        // 先读包内 BUILD.txt 判定实际分支，再用目录名兜底；不能让普通目录
+        // 永远按 NVIDIA 处理，也不能让 AMD/ARC 包互相覆盖。
+        private static string LarpCityVariantKey(string dir, string name, string fallback)
+        {
+            string build = Path.Combine(dir ?? "", "BUILD.txt");
+            if (File.Exists(build))
+            {
+                string head = ReadDocPrefix(build, 4096);
+                if (Regex.IsMatch(head, @"(?i)\bamd\b")) return "larpcity-amd";
+                if (Regex.IsMatch(head, @"(?i)\b(?:intel\s+arc|arc)\b")) return "larpcity-arc";
+                if (Regex.IsMatch(head, @"(?i)\bnvidia\b")) return "larpcity";
+            }
+            if (IsAmd(name)) return "larpcity-amd";
+            if (IsArc(name)) return "larpcity-arc";
+            if (DocsLookAmd(dir, dir)) return "larpcity-amd";
+            return fallback;
+        }
+
         // 双支持项目：NVIDIA 和 AMD 都能跑，不能因为说明文档里提到 AMD 就整层标 AMD。
         private static bool IsNeutralGpuKey(string key)
         {
@@ -3596,6 +3706,22 @@ namespace GTA6Launcher
         {
             string[] roots = new string[] { dir, bodyRoot };
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // BUILD.txt 是发布包自己的构建清单，README 可能沿用了旧版本的说明。
+            // 先看 BUILD.txt 的厂商字样，避免把 Intel Arc 包误标成 AMD。
+            for (int i = 0; i < roots.Length; i++)
+            {
+                string root = (roots[i] ?? "").Trim();
+                if (root.Length == 0 || !Directory.Exists(root)) continue;
+                string build = Path.Combine(root, "BUILD.txt");
+                if (!File.Exists(build)) continue;
+                try { if (new FileInfo(build).Length > 200000) continue; }
+                catch { continue; }
+                string head = ReadDocPrefix(build, 4096);
+                if (Regex.IsMatch(head, @"(?i)\b(?:intel\s+arc|nvidia)\b")) return false;
+                if (HasAmdDocMarker(head)) return true;
+            }
+
             for (int i = 0; i < roots.Length; i++)
             {
                 string root = (roots[i] ?? "").Trim();
@@ -3720,7 +3846,11 @@ namespace GTA6Launcher
                 if (IsAmd(name)) return "larp-amd";
                 if (IsLinux(name)) return "larp-linux";
             }
-            if (key == "larpcity" && IsAmd(name)) return "larpcity-amd";
+            if (key == "larpcity")
+            {
+                if (IsAmd(name)) return "larpcity-amd";
+                if (IsArc(name)) return "larpcity-arc";
+            }
             return key;
         }
 
@@ -3733,6 +3863,7 @@ namespace GTA6Launcher
                 case "larp-linux":
                 case "larpcity":
                 case "larpcity-amd":
+                case "larpcity-arc":
                 case "dilih":
                 case "cnf":
                 case "nerr":
@@ -4497,11 +4628,13 @@ namespace GTA6Launcher
             return s.Trim();
         }
 
-        private static string DisplayVersionLabel(string version, bool isAmd)
+        private static string DisplayVersionLabel(string version, bool isAmd, bool isArc = false)
         {
             string s = BaseVersion(CleanDisplayVersion(version));
             if (s.Length == 0 || s == "—") return "";
-            return isAmd ? "AMD " + s : s;
+            if (isAmd) return "AMD " + s;
+            if (isArc) return "ARC " + s;
+            return s;
         }
 
         private static string DisplayUpdateLabel(UpdateInfo update, bool isAmd)
@@ -4796,6 +4929,10 @@ namespace GTA6Launcher
             // 才替换版本数字，其他文字和顺序原样保留。识别不出就继续用原名。
             string targetName = FolderLabelFor(name, version, key == "dilih" || key == "revictory");
             string target = Path.Combine(victoryRoot, targetName);
+            // 只更新当前这一份。目标版本目录已经存在时先停下来，绝不按同系列名称
+            // 去清理其他稳定版或测试版，避免把用户保留的旧版本一起送进回收站。
+            if (!string.Equals(name, targetName, StringComparison.OrdinalIgnoreCase) && Directory.Exists(target))
+                throw new InvalidOperationException("目标版本文件夹已存在，未删除任何旧版本；请先确认要保留哪一份，再手动改名或移走其中一份。");
             string configTemp = Path.Combine(Path.GetTempPath(), "GTA6Launcher_cfg_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(configTemp);
 
@@ -4859,10 +4996,7 @@ namespace GTA6Launcher
             if (!string.Equals(name, targetName, StringComparison.OrdinalIgnoreCase))
             {
                 if (Directory.Exists(target))
-                {
-                    try { FileSystem.DeleteDirectory(target, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin); }
-                    catch { Directory.Delete(target, true); }
-                }
+                    throw new InvalidOperationException("目标版本文件夹已存在，未删除任何旧版本；请先确认要保留哪一份，再手动改名或移走其中一份。");
                 Directory.Move(dir, target);
             }
 
@@ -4870,32 +5004,10 @@ namespace GTA6Launcher
             if (string.Equals(lastUsedBeforeUpdate, name, StringComparison.OrdinalIgnoreCase))
                 WriteLastUsed(targetName);
 
-            CleanupOldFamily(key, targetName);
             Boot.Trace("update ok " + family + " " + version + " -> " + targetName);
-            return family + " 已更新到 " + version + "，旧版本已移入回收站。";
+            return family + " 已更新到 " + version + "，其他版本未动。";
         }
 
-        private void CleanupOldFamily(string key, string keepName)
-        {
-            try
-            {
-                string[] dirs = Directory.GetDirectories(victoryRoot);
-                for (int i = 0; i < dirs.Length; i++)
-                {
-                    string n = Path.GetFileName(dirs[i]);
-                    if (string.Equals(n, keepName, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (string.Equals(n, "工具", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (FamilyKeyOf(n) != key) continue;
-                    try
-                    {
-                        FileSystem.DeleteDirectory(dirs[i], UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
-                        Boot.Trace("recycle old " + n);
-                    }
-                    catch (Exception ex) { Boot.Trace("recycle fail " + n + " " + ex.Message); }
-                }
-            }
-            catch (Exception ex) { Boot.Trace("cleanup fail " + ex.Message); }
-        }
 
         private static string FindPackageRoot(string staging)
         {

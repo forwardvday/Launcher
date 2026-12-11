@@ -1,15 +1,26 @@
 # Launcher
 
-Game launcher V1.8.3 for Windows.
+Game launcher V1.8.4 for Windows.
 
 ## Download
 
-Download `launcher-v1.8.3.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.8.4.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
 - `launcher.exe` - launcher application
 - `latest.json` - update manifest
+
+## What's new in 1.8.4
+
+Updated:
+
+- LarpCity NVIDIA, AMD and Intel Arc packages are now tracked as separate variants. The launcher reads the package build manifest first, falls back to the folder name, and only offers updates from the same variant, so an AMD or Arc package cannot overwrite a NVIDIA installation, and vice versa.
+- LarpCity AMD and Intel Arc builds are labelled correctly in the build list, including versions such as `AMD v1.3.1` and `ARC v1.3.1`.
+
+Fixed:
+
+- A LarpCity Intel Arc build is no longer marked as AMD when the package carries a stale AMD README; the build manifest is authoritative.
 
 ## What's new in 1.8.3
 
