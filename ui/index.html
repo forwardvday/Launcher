@@ -1031,7 +1031,7 @@
         <span class="status-pill" id="monitorPill"><i class="pulse"></i>监控运行中</span>
       </div>
       <div class="top-actions">
-        <span class="version-chip" id="launcherVersion">v1.8.2</span>
+        <span class="version-chip" id="launcherVersion">v1.8.3</span>
         <button class="top-btn" id="checkUpdate">检查更新</button>
         <div class="win-controls" aria-label="窗口控制">
           <button id="winMin" type="button" title="最小化" aria-label="最小化">
@@ -3471,8 +3471,8 @@ module.exports = pinyin;
 
   var i18nLang = "zh";
   var i18nApplying = 0;
-  // 项目跟踪 / MOD 跟踪：内置条目固定不可删，只有用户自己添加的条目可删；
-  // 用户条目存本机，默认清单只在代码里作为固定项。
+  // 项目跟踪 / MOD 跟踪：内置条目和用户条目都可以删除；
+  // 删除结果随整份清单保存，避免下次启动又被默认项补回来。
   const TRACKING_STORAGE_KEY = 'gta6.launcher.tracking.v1';
   const DEFAULT_TRACKING = {
     project: [
@@ -3543,12 +3543,10 @@ module.exports = pinyin;
     });
     return output;
   }
-  function userTrackingState(){
-    const output = { project: [], mod: [] };
+  function fullTrackingState(){
+    const output = { version: 2, project: [], mod: [] };
     ['project', 'mod'].forEach(kind => {
-      (trackingState[kind] || []).forEach(item => {
-        if (!isBuiltinTracking(kind, item)) output[kind].push(item);
-      });
+      (trackingState[kind] || []).forEach(item => output[kind].push(Object.assign({}, item)));
     });
     return output;
   }
@@ -3561,13 +3559,18 @@ module.exports = pinyin;
   let trackingDeleteId = null;
 
   function saveTrackingState(){
-    const payload = userTrackingState();
+    const payload = fullTrackingState();
     try { localStorage.setItem(TRACKING_STORAGE_KEY, JSON.stringify(payload)); } catch (e) { }
     hostPost({ cmd:'saveTracking', tracking: payload });
   }
   function applyTracking(raw){
     if (!raw || !Array.isArray(raw.project) || !Array.isArray(raw.mod)) return;
-    trackingState = mergeTrackingState(normalizeTrackingState(raw));
+    const normalized = normalizeTrackingState(raw);
+    if (Number(raw.version) >= 2) {
+      trackingState = normalized;
+    } else {
+      trackingState = mergeTrackingState(normalized);
+    }
     renderTrackingPanels();
     ensureDynamicTranslations();
   }
@@ -3625,16 +3628,13 @@ module.exports = pinyin;
     const url = String(item.url || '').trim();
     const translatedName = trackingDisplayName(item);
     const translatedDesc = trackingDisplayDesc(item);
-    const deletable = !isBuiltinTracking(kind, item);
     return '<div class="tracking-item" data-tracking-id="' + escHtml(item.id) + '">'
       + '<div class="tracking-name"><strong>' + escHtml(translatedName) + '</strong></div>'
       + '<div class="tracking-desc">' + escHtml(translatedDesc) + '</div>'
       + (url
         ? '<button class="tracking-url" type="button" data-open-url="' + escHtml(url) + '" title="' + escHtml(url) + '">' + escHtml(url) + '</button>'
         : '<span class="tracking-desc"></span>')
-      + (deletable
-        ? '<button class="tracking-del" type="button" data-tracking-delete="' + escHtml(item.id) + '" title="' + escHtml(L('删除', 'Delete')) + '" aria-label="' + escHtml(L('删除', 'Delete')) + '">×</button>'
-        : '')
+      + '<button class="tracking-del" type="button" data-tracking-delete="' + escHtml(item.id) + '" title="' + escHtml(L('删除', 'Delete')) + '" aria-label="' + escHtml(L('删除', 'Delete')) + '">×</button>'
       + '</div>';
   }
   function renderTrackingPanels(){
@@ -3752,10 +3752,6 @@ module.exports = pinyin;
   function openTrackingDeleteModal(kind, id){
     const item = trackingItems(kind).find(entry => String(entry.id) === String(id));
     if (!item) return;
-    if (isBuiltinTracking(kind, item)) {
-      showToast(L('内置条目不能删除。', 'Built-in entries cannot be deleted.'));
-      return;
-    }
     trackingDeleteKind = kind;
     trackingDeleteId = id;
     renderTrackingDeleteModal();
@@ -3772,11 +3768,6 @@ module.exports = pinyin;
     const list = trackingItems(trackingDeleteKind);
     const index = list.findIndex(entry => String(entry.id) === String(trackingDeleteId));
     if (index < 0) { closeTrackingDeleteModal(); return; }
-    const item = list[index];
-    if (isBuiltinTracking(trackingDeleteKind, item)) {
-      closeTrackingDeleteModal();
-      return;
-    }
     list.splice(index, 1);
     saveTrackingState();
     renderTrackingPanels();

@@ -1,6 +1,6 @@
 {
-  "version": "1.8.2",
-  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8.2/launcher-v1.8.2.zip",
-  "sha256": "57134E53BDA4B9500E816C60EC51567FDC7979B93B197F6758F3CF44AEEEB897",
-  "notes": "Launcher V1.8.2 update.\n\nFixed\n- A game started with the console hidden could be closed about ten minutes after launch, on builds where the title runs inside the layer's own process (the LARP family). The launch watchdog never saw a separate game process there and took the running game for a stale console. It now recognises the layer process, leaves a running game alone, and only removes a console that really has nothing under it.\n- Packages whose README opens with HTML or badge markup showed that markup as the project name and a broken badge (Thanos-Larp was one). The name and the badge initials are now cleaned, and a name that is only markup falls back to the folder name.\n- In-game hotkey labels are now read from the package's own key table instead of the surrounding wording. Keys listed together are no longer all labelled with the same action, and every key the package lists is shown, including the last of the F row."
+  "version": "1.8.3",
+  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8.3/launcher-v1.8.3.zip",
+  "sha256": "3FCDDE939805F670C838EA015D2B1F83781117AEF793B5A0B3B641ECE46D2136",
+  "notes": "Launcher V1.8.3 update.\n\nUpdated\n- Test builds now show the exact test build number, for example v1.3.1-rc.4, in the build list, the update chip and the update button. The installed version reads the same suffix from the package metadata.\n- Built-in Project tracking and MOD tracking entries can now be removed with the same × control as user-added entries, and the removal is kept after restart.\n- VODKA is treated as a dual NVIDIA/AMD layer instead of AMD-only, with its fixed F5/F6/F7/F8/F9/F10 hotkey row.\n- ReVIctory and ReVictory-RDNA3 executables are recognized for update checks.\n\nFixed\n- Version parsing accepts one-, two- and three-part versions plus rc/test suffixes, and updates write an explicit version marker so a freshly installed test build does not keep offering the same update."
 }

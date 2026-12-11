@@ -1,15 +1,28 @@
 # Launcher
 
-Game launcher V1.8.2 for Windows.
+Game launcher V1.8.3 for Windows.
 
 ## Download
 
-Download `launcher-v1.8.2.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.8.3.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
 - `launcher.exe` - launcher application
 - `latest.json` - update manifest
+
+## What's new in 1.8.3
+
+Updated:
+
+- Test builds now show the exact test build number, for example `v1.3.1-rc.4`, in the build list, the update chip and the update button. The installed version reads the same suffix from the package metadata.
+- Built-in Project tracking and MOD tracking entries can now be removed with the same `×` control as user-added entries, and the removal is kept after restart.
+- VODKA is treated as a dual NVIDIA/AMD layer instead of AMD-only, with its fixed F5/F6/F7/F8/F9/F10 hotkey row.
+- ReVIctory and ReVictory-RDNA3 executables are recognized for update checks.
+
+Fixed:
+
+- Version parsing accepts one-, two- and three-part versions plus rc/test suffixes, and updates write an explicit version marker so a freshly installed test build does not keep offering the same update.
 
 ## What's new in 1.8.2
 

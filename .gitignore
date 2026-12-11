@@ -6,3 +6,7 @@ bin/
 *.user
 *.suo
 launcher-*.zip
+preview/
+release/
+备份/
+*.bak-*

@@ -229,7 +229,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.8.2";
+        private const string LauncherVersion = "1.8.3";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         // 部署 CloudBase 后把 usageReport 的 HTTPS 地址填在这里；留空时只本地计数，不上传。
         private const string UsageReportUrl = "https://github-launcher-d0fe69ep088bc347-1319284605.ap-shanghai.app.tcloudbase.com/usageReport";
@@ -1580,15 +1580,26 @@ namespace GTA6Launcher
                 if (!Convert.ToBoolean(entries[i]["amd"])) { allEntryAmd = false; break; }
             }
             bool versionAmd = IsAmd(version) || Regex.IsMatch(version ?? "", @"^\s*AMD\b", RegexOptions.IgnoreCase);
-            bool isAmd = folderAmd || docsAmd || versionAmd || (entries.Count > 0 && allEntryAmd);
-            if (folderAmd || docsAmd || versionAmd)
+            bool neutralGpu = IsNeutralGpuKey(key);
+            bool isAmd = !neutralGpu && (folderAmd || docsAmd || versionAmd || (entries.Count > 0 && allEntryAmd));
+            if (neutralGpu)
+            {
+                // VODKA 是 NVIDIA/AMD 双支持，不是 AMD 专用。
+                // README 里的 “LarpCity's AMD build” 只是给 AMD 用户的替代建议，不能把整层标成 AMD。
+                for (int i = 0; i < entries.Count; i++) entries[i]["amd"] = false;
+            }
+            else if (folderAmd || docsAmd || versionAmd)
             {
                 for (int i = 0; i < entries.Count; i++) entries[i]["amd"] = true;
             }
             // 内置表作为底稿，层目录里的 README、版本说明、配置和启动脚本里
             // 找到的热键再合并进来；包内说明更新后能直接补上新键。
             List<Dictionary<string, object>> knownHotkeys = Hotkeys(key);
-            List<Dictionary<string, object>> hotkeys = MergeHotkeys(knownHotkeys, scan.Hotkeys);
+            // VODKA 的 README 把 F5/F6/F7/F8/F9/F10 写在同一行，通用扫描器会把 F6 也标成
+            // “第一人称”，还会漏掉 F5/F8。这里用内置表作为唯一来源，避免显示错位。
+            List<Dictionary<string, object>> hotkeys = string.Equals(key, "vodka", StringComparison.OrdinalIgnoreCase)
+                ? knownHotkeys
+                : MergeHotkeys(knownHotkeys, scan.Hotkeys);
             bool configured = IsLayerConfigured(dir);
             bool hasDlss = HasLayerLibrary(dir, "dlss", "nvngx_dlss.dll");
             bool hasStreamline = HasLayerLibrary(dir, "streamline", "sl.dlss_g.dll");
@@ -1743,10 +1754,11 @@ namespace GTA6Launcher
                 version = VersionFrom(name);
                 if (version == "—" || IsZeroVersion(version)) version = "";
             }
-            bool isAmd = key.EndsWith("-amd", StringComparison.OrdinalIgnoreCase)
+            bool neutralGpu = IsNeutralGpuKey(key);
+            bool isAmd = !neutralGpu && (key.EndsWith("-amd", StringComparison.OrdinalIgnoreCase)
                 || IsAmd(version)
                 || Regex.IsMatch(version ?? "", @"^\s*AMD\b", RegexOptions.IgnoreCase)
-                || IsAmdEntryFile(file);
+                || IsAmdEntryFile(file));
             if (product.Length > 0) family = product;
             if (family.Length == 0) family = Path.GetFileNameWithoutExtension(name);
 
@@ -1960,6 +1972,8 @@ namespace GTA6Launcher
                     }
                     else if (!IsUsablePackage(files[i], isDarner)) continue;
                     string v = BaseVersion(FileVersion(name));
+                    string testBuild = TestBuildLabel(name);
+                    if (v.Length > 0 && testBuild.Length > 0) v += "-" + testBuild;
                     if (!knownKey)
                     {
                         if (meta == null) meta = ReadPackageMeta(files[i]);
@@ -1981,8 +1995,8 @@ namespace GTA6Launcher
                         candidate.Version = v;
                         candidate.PackagePath = files[i];
                         candidate.FamilyKey = key;
-                        candidate.Amd = knownKey ? IsAmd(name) : PackageLooksAmd(files[i]);
-                        candidate.Test = testOnly;
+                        candidate.Amd = !IsNeutralGpuKey(key) && (knownKey ? IsAmd(name) : PackageLooksAmd(files[i]));
+                        candidate.Test = testBuild.Length > 0;
                         candidate.Rank = rank;
                         if (testOnly) bestTest = candidate;
                         else best = candidate;
@@ -2044,7 +2058,12 @@ namespace GTA6Launcher
             else if (key == "larp-amd") mapped = Path.Combine(root, "LARP");
             else if (key == "larp-linux") mapped = Path.Combine(root, "LARP");
             else if (key == "larpcity" || key == "larpcity-amd") mapped = Path.Combine(root, "LarpCity");
-            else if (key == "dilih") mapped = Path.Combine(root, "DropItLikeItsHot");
+            else if (key == "dilih")
+            {
+                string larpCityDilih = Path.Combine(root, "LarpCity-dilih");
+                string dropIt = Path.Combine(root, "DropItLikeItsHot");
+                mapped = Directory.Exists(larpCityDilih) ? larpCityDilih : dropIt;
+            }
             else if (key == "cnf") mapped = Path.Combine(root, "CNF-Larp");
             else if (key == "nerr") mapped = Path.Combine(root, "CNF-Larp-Nerr");
             else if (key == "darner") mapped = Path.Combine(root, "Darner");
@@ -2333,7 +2352,8 @@ namespace GTA6Launcher
                 || key == "larpcity" || key == "larpcity-amd" || key == "dilih"
                 || key == "cnf" || key == "nerr" || key == "darner"
                 || key == "delusion" || key == "gimzzy"
-                || key == "oceandrive" || key == "vertex";
+                || key == "oceandrive" || key == "vertex" || key == "revictory"
+                || key == "revictory-rdna3";
         }
 
         private static bool IsPackageForFamily(string family, string name)
@@ -2354,6 +2374,13 @@ namespace GTA6Launcher
             if (ext == ".exe") return true;
             if (ext != ".zip") return false;
             return ZipHasUsableRoot(path);
+        }
+
+        private static string TestBuildLabel(string name)
+        {
+            Match m = Regex.Match(name ?? "", @"(?i)(?:^|[-_.])(rc(?:[.\-]?\d+)?(?:[-_.]test\d*)?)(?=$|[-_.])");
+            if (!m.Success) return "";
+            return m.Groups[1].Value.Trim('-', '_', '.').ToLowerInvariant();
         }
 
         private static bool IsPreReleasePackage(string name)
@@ -2462,11 +2489,18 @@ namespace GTA6Launcher
                 return name.StartsWith("Vertex-v", StringComparison.OrdinalIgnoreCase)
                     && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
                     && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "revictory")
+                return name.StartsWith("ReVIctory-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                    && name.IndexOf("rdna", StringComparison.OrdinalIgnoreCase) < 0;
+            if (key == "revictory-rdna3")
+                return name.StartsWith("ReVictory-RDNA3-v", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
             return false;
         }
 
         private static readonly Regex FileVersionRx = new Regex(
-            @"(v?\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d+)?(?:-test)?|v?\d+\.\d+(?:\.\d+)?(?:-test)?)",
+            @"(v?\d{4}\.\d{1,2}\.\d{1,2}(?:\.\d+)?(?:-test)?|v?\d+\.\d+(?:\.\d+){0,2}(?:-test)?)",
             RegexOptions.IgnoreCase);
 
         // 有些发布包只写单数字版本，例如 "Gimzzy-Larp V4.zip"；它不是点分版本，但仍然是有效版本。
@@ -2884,6 +2918,16 @@ namespace GTA6Launcher
                 list.Add(Key("F8", "折痕阴影"));
                 list.Add(Key("F9", "灯光重置"));
                 list.Add(Key("F12", "无边框"));
+                return list;
+            }
+            if (key == "vodka")
+            {
+                list.Add(Key("F5", "强制步行"));
+                list.Add(Key("F6", "光标锁定"));
+                list.Add(Key("F7", "第一人称"));
+                list.Add(Key("F8", "车内相机"));
+                list.Add(Key("F9", "HUD"));
+                list.Add(Key("F10", "设置菜单"));
                 return list;
             }
             if (key == "vilauncher")
@@ -3463,6 +3507,7 @@ namespace GTA6Launcher
             if (family.StartsWith("Foxhound", StringComparison.OrdinalIgnoreCase)) return "foxhound";
             if (family.StartsWith("OceanDrive", StringComparison.OrdinalIgnoreCase)) return "oceandrive";
             if (family.StartsWith("Vertex", StringComparison.OrdinalIgnoreCase)) return "vertex";
+            if (family.StartsWith("ReVictory-RDNA3", StringComparison.OrdinalIgnoreCase)) return "revictory-rdna3";
             if (family.StartsWith("ReVIctory", StringComparison.OrdinalIgnoreCase)) return "revictory";
             return family.ToLowerInvariant();
         }
@@ -3471,6 +3516,12 @@ namespace GTA6Launcher
         {
             return name.IndexOf("-amd", StringComparison.OrdinalIgnoreCase) >= 0
                 || name.IndexOf("_amd", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        // 双支持项目：NVIDIA 和 AMD 都能跑，不能因为说明文档里提到 AMD 就整层标 AMD。
+        private static bool IsNeutralGpuKey(string key)
+        {
+            return string.Equals((key ?? "").Trim(), "vodka", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsAmdEntryFile(string file)
@@ -3692,6 +3743,7 @@ namespace GTA6Launcher
                 case "oceandrive":
                 case "vertex":
                 case "revictory":
+                case "revictory-rdna3":
                     return true;
                 default:
                     return false;
@@ -4271,7 +4323,7 @@ namespace GTA6Launcher
         /// 并且实际版本更高（升级）时，只替换其中的数字；项目名、前缀、后缀和
         /// 其他文字一律不动。降级、同版本或格式不一致时，原样保留文件夹名。
         /// </summary>
-        private static string FolderLabelFor(string name, string version)
+        private static string FolderLabelFor(string name, string version, bool allowShapeChange = false)
         {
             if (string.IsNullOrEmpty(name)) return name;
             string actual = BaseVersion(CleanDisplayVersion(version));
@@ -4279,7 +4331,7 @@ namespace GTA6Launcher
 
             Match m = VersionRx.Match(name);
             if (!m.Success) return name;
-            if (!SameVersionShape(m.Value, actual)) return name;
+            if (!SameVersionShape(m.Value, actual) && !allowShapeChange) return name;
             // 只有升级才把文件夹名里的版本数字往上改；降级或同版本保持原名，
             // 因为磁盘上的文件夹本来就还是那个名字。
             if (CompareVersions(actual, m.Value) <= 0) return name;
@@ -4370,9 +4422,9 @@ namespace GTA6Launcher
         {
             text = (text ?? "").Trim().TrimStart('\uFEFF');
             if (text.Length == 0) return "";
-            Match m = Regex.Match(text, @"\bv\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+)?\b", RegexOptions.IgnoreCase);
+            Match m = Regex.Match(text, @"\bv\d+(?:\.\d+){1,3}(?:-rc(?:\.\d+)?(?:-test\d*)?|-[A-Za-z0-9]+)?\b", RegexOptions.IgnoreCase);
             if (!m.Success && allowBareVersion)
-                m = Regex.Match(text, @"\b\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9]+)?\b", RegexOptions.IgnoreCase);
+                m = Regex.Match(text, @"\b\d+(?:\.\d+){1,3}(?:-rc(?:\.\d+)?(?:-test\d*)?|-[A-Za-z0-9]+)?\b", RegexOptions.IgnoreCase);
             if (!m.Success) return "";
             string v = m.Value;
             if (IsZeroVersion(v)) return "";
@@ -4742,7 +4794,7 @@ namespace GTA6Launcher
             string installRoot = LayerBodyRoot(dir);
             // 不重建“项目名-版本”这种格式；只有原文件夹名里本来就有同格式的版本段，
             // 才替换版本数字，其他文字和顺序原样保留。识别不出就继续用原名。
-            string targetName = FolderLabelFor(name, version);
+            string targetName = FolderLabelFor(name, version, key == "dilih" || key == "revictory");
             string target = Path.Combine(victoryRoot, targetName);
             string configTemp = Path.Combine(Path.GetTempPath(), "GTA6Launcher_cfg_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(configTemp);
@@ -4794,6 +4846,8 @@ namespace GTA6Launcher
                     try { Directory.Delete(staging, true); } catch { }
                 }
             }
+
+            try { File.WriteAllText(Path.Combine(installRoot, "version.txt"), version + Environment.NewLine, Encoding.UTF8); } catch { }
 
             for (int i = 0; i < configs.Length; i++)
             {
