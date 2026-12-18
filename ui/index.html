@@ -1031,7 +1031,7 @@
         <span class="status-pill" id="monitorPill"><i class="pulse"></i>监控运行中</span>
       </div>
       <div class="top-actions">
-        <span class="version-chip" id="launcherVersion">v1.8.4</span>
+        <span class="version-chip" id="launcherVersion">v1.8.5</span>
         <button class="top-btn" id="checkUpdate">检查更新</button>
         <div class="win-controls" aria-label="窗口控制">
           <button id="winMin" type="button" title="最小化" aria-label="最小化">
@@ -1092,7 +1092,7 @@
         <section class="view active" id="view-launcher">
           <div class="page-head">
             <div>
-              <div class="eyebrow">Build Selector</div>
+              <div class="eyebrow">构建选择</div>
               <h1>选择兼容层</h1>
               <p id="layersHint">从当前兼容层目录读取版本，选中后启动对应分支；
 工具与补丁只做展示，需自行安装，不写进游戏本体。</p>
@@ -1124,7 +1124,7 @@
         <section class="view" id="view-tools">
           <div class="page-head">
             <div>
-              <div class="eyebrow">Tools &amp; Patches</div>
+              <div class="eyebrow">工具与补丁</div>
               <h1>工具与补丁</h1>
             </div>
             <div class="current-chip" id="toolsCurrent">当前：—</div>
@@ -1141,7 +1141,7 @@
         <section class="view" id="view-versions">
           <div class="page-head">
             <div>
-              <div class="eyebrow">Version Ledger</div>
+              <div class="eyebrow">版本记录</div>
               <h1>版本记录</h1>
               <p>文件夹名看版本号，详情看精确 build。</p>
             </div>
@@ -1156,7 +1156,7 @@
         <section class="view" id="view-settings">
           <div class="page-head">
             <div>
-              <div class="eyebrow">Settings</div>
+              <div class="eyebrow">设置</div>
               <h1>设置</h1>
               <p>窗口尺寸、启动背景、更新通知都在这里；设置会随窗口尺寸一起保存。</p>
             </div>
@@ -1917,9 +1917,34 @@ module.exports = pinyin;
 
   function isEn(){ return i18nLang === 'en'; }
   function L(zh, en){ return isEn() ? en : zh; }
+  // 固定英文文案的中文兜底：接口翻译失败或断网时，中文界面也不能夹英文。
+  var ZH_TEXT_FIX = {
+    "CheatEngine表": "Cheat Engine 表",
+    "GTA6 单机修改器（darner mod）": "GTA6 单机修改器（Darner 模组）",
+    "GTA6 单机修改器（larp-compatible build）": "GTA6 单机修改器（兼容 LARP 构建）",
+    "Cheat Engine 表（外部，不是内嵌菜单）": "Cheat Engine 表（外部工具，不是内嵌菜单）",
+    "Windows 的模块化 DirectX 12 训练器、覆盖和 1:1 共享世界合作模式菜单。": "Windows 平台的模块化 DirectX 12 修改器、覆盖层和 1:1 共享世界合作菜单。"
+  };
+  var ZH_TEXT_RULES = [
+    [/^Play the game with any story character in place of Lucia or Jason[\s\S]*$/i,
+      "用任意剧情角色替换 Lucia 或 Jason，保留角色自己的脸、身体、头发和服装，主角的动作、手机、任务和过场不变。"]
+  ];
+  function zhTextFix(text){
+    const raw = String(text == null ? '' : text).trim();
+    if (!raw) return null;
+    if (ZH_TEXT_FIX[raw] != null) return ZH_TEXT_FIX[raw];
+    for (var i = 0; i < ZH_TEXT_RULES.length; i++) {
+      if (ZH_TEXT_RULES[i][0].test(raw)) return raw.replace(ZH_TEXT_RULES[i][0], ZH_TEXT_RULES[i][1]);
+    }
+    return null;
+  }
   function tr(text){
     if (text == null) return '';
     const raw = String(text);
+    if (!isEn()) {
+      const fixed = zhTextFix(raw);
+      if (fixed != null) return fixed;
+    }
     if (isEn()) {
       const out = i18nLookup(raw.replace(/\s+/g, ' '));
       if (out != null) return out;
@@ -2761,10 +2786,17 @@ module.exports = pinyin;
       const isExternal = mode === 'external';
       const known = isManual ? findManual(item.name) : (isExternal ? findManual(item.name) : findTool(item.name));
       const title = String(item.name || '').trim() || L('未命名工具', 'Unnamed tool');
-      const displayTitle = title;
+      const displayTitle = tr(title);
       const badge = (isManual || isExternal) ? defaultToolBadge(title) : ((known && known.badge) || defaultToolBadge(title));
       const accent = (known && known.accent) || accentFor(title);
-      let summaryText = item.summary ? String(item.summary).trim() : (known ? String(known.desc || '').trim() : '');
+      const rawSummary = item.summary ? String(item.summary).trim() : '';
+      // 中文界面：只有包内摘要是英文时才换成内置中文说明，保留已有的中文详细说明。
+      let summaryText = rawSummary;
+      if (!isEn() && known && known.desc && (!rawSummary || !hasCjk(rawSummary))) {
+        summaryText = String(known.desc || '').trim();
+      } else if (!summaryText && known) {
+        summaryText = String(known.desc || '').trim();
+      }
       summaryText = summaryText.replace(/\*\*/g, '').replace(/`/g, '').trim();
       const desc = summaryText ? tr(summaryText) : '';
       let chips = '';
@@ -3159,6 +3191,7 @@ module.exports = pinyin;
     "工具与补丁": "Tools & Patches",
     "版本记录": "Version history",
     "设置": "Settings",
+    "构建选择": "Build Selector",
     "选择兼容层": "Select compatibility layer",
     "从 victory 目录读取版本，选中后启动对应分支；工具与补丁只做展示，需自行安装，不写进游戏本体。": "Reads builds from the victory folder. Pick one to launch its branch; tools and patches are display-only, must be installed manually, and never write into the game files.",
     "搜索构建 / 版本": "Search builds / versions",
@@ -3315,6 +3348,7 @@ module.exports = pinyin;
     "HDR10 独立开关": "HDR10 Toggle",
     "ViceX 修改器": "ViceX Trainer",
     "Cheat Engine 表": "Cheat Engine Table",
+    "CheatEngine表": "Cheat Engine Table",
     "v2026.12.06 · F8 修改器 · F4 第一人称": "v2026.12.06 · F8 trainer · F4 first person",
     "F5 菜单 · alpha 1.3": "F5 menu · alpha 1.3",
     "通用版 · 同源启动器": "Universal · same-source launcher",
@@ -3394,6 +3428,7 @@ module.exports = pinyin;
     "larp 分支 bug 修复 / 8GB 低显存优化": "larp branch bug fixes / 8GB low-VRAM optimization",
     "原 DelusionFix 改名 实验线分支": "Renamed from DelusionFix — experimental branch",
     "larp 分支 DropItLikeItsHot（larp-dilih）": "larp branch DropItLikeItsHot (larp-dilih)",
+    "独立分支，原名 DropItLikeItsHot（larp-dilih）": "Standalone branch, formerly DropItLikeItsHot (larp-dilih)",
     "VIctory 分支 RX 9070 XT 方向": "VIctory branch — RX 9070 XT",
     "ReVIctory 分支 RX 7000 方向": "ReVIctory branch — RX 7000",
     "AMD Ryzen/Radeon 的实验性移植": "Experimental AMD Ryzen/Radeon port",
@@ -3480,7 +3515,7 @@ module.exports = pinyin;
       { id:'p-cnf', name:'CNF-Larp', desc:'larp 的 CNF 增强分支', url:'https://git.gtahub.st/recklessfish/CNF-Larp' },
       { id:'p-dfix', name:'DelusionFix', desc:'larp 分支 bug 修复 / 8GB 低显存优化', url:'https://github.com/DelusionalWizard/DelusionFix' },
       { id:'p-delusion', name:'Delusion', desc:'原 DelusionFix 改名  实验线分支', url:'https://github.com/DelusionalWizard/Delusion' },
-      { id:'p-dilih', name:'LarpCity-dilih', desc:'larp 分支 DropItLikeItsHot（larp-dilih）', url:'https://github.com/RicerBoy/DropItLikeItsHot' },
+      { id:'p-dilih', name:'dilih-stable', desc:'独立分支，原名 DropItLikeItsHot（larp-dilih）', url:'https://github.com/RicerBoy/DropItLikeItsHot' },
       { id:'p-revictory', name:'ReVIctory', desc:'VIctory 分支 RX 9070 XT 方向', url:'https://github.com/ReTerryDavis/ReVIctory' },
       { id:'p-rdna3', name:'ReVictory-RDNA3', desc:'ReVIctory 分支 RX 7000 方向', url:'https://github.com/VGLALALA/ReVictory-RDNA3' },
       { id:'p-bogdy', name:'VIctory-bogdy', desc:'AMD Ryzen/Radeon 的实验性移植', url:'https://github.com/ByBogdy/victory-bogdy' },
@@ -3587,6 +3622,7 @@ module.exports = pinyin;
         }
         if (desc) {
           if (isEn() && hasCjk(desc) && !item.descEn) texts.push(desc);
+          if (!isEn() && !hasCjk(desc)) texts.push(desc);
         }
       });
     });
@@ -3621,7 +3657,7 @@ module.exports = pinyin;
   function trackingDisplayDesc(item){
     const desc = String(item.desc || '').trim();
     if (!desc) return '';
-    if (!isEn()) return desc;
+    if (!isEn()) return tr(desc);
     return String(item.descEn || tr(desc) || desc).trim();
   }
   function trackingRowHtml(item, kind){

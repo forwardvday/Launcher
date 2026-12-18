@@ -1,15 +1,28 @@
 # Launcher
 
-Game launcher V1.8.4 for Windows.
+Game launcher V1.8.5 for Windows.
 
 ## Download
 
-Download `launcher-v1.8.4.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.8.5.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
 - `launcher.exe` - launcher application
 - `latest.json` - update manifest
+
+## What's new in 1.8.5
+
+Fixed:
+
+- LARP 0.6.x CPU-optimized builds that run as `larp-znver5.exe`, `larp-alderlake.exe` or other `larp-*` processes are now recognized by the launch watchdog. Previously the launcher only recognized `larp.exe`, so after 10 minutes it treated the running game as a stale console and killed the whole launch tree.
+- Update preflight now also recognizes `larp-*` processes, so a compatibility layer cannot be overwritten while its game is running.
+- Launching with the console hidden no longer briefly flashes a minimized CMD window.
+
+Updated:
+
+- `Dilih-Stable` is recognized as a standalone branch, including its packages and badges.
+- Chinese interface text and tool descriptions are translated more consistently.
 
 ## What's new in 1.8.4
 

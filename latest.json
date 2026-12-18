@@ -1,6 +1,6 @@
 {
-  "version": "1.8.4",
-  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8.4/launcher-v1.8.4.zip",
-  "sha256": "5FE2787BE2853C7FCF4B22A8964AF2A1C7BC72CD17BB62A088A433A332C1031B",
-  "notes": "Launcher V1.8.4 update.\n\nUpdated\n- LarpCity NVIDIA, AMD and Intel Arc packages are now tracked as separate variants. The launcher reads the package build manifest first, falls back to the folder name, and only offers updates from the same variant, so an AMD or Arc package cannot overwrite a NVIDIA installation, and vice versa.\n- LarpCity AMD and Intel Arc builds are labelled correctly in the build list, including versions such as AMD v1.3.1 and ARC v1.3.1.\n\nFixed\n- A LarpCity Intel Arc build is no longer marked as AMD when the package carries a stale AMD README; the build manifest is authoritative."
+  "version": "1.8.5",
+  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8.5/launcher-v1.8.5.zip",
+  "sha256": "31736A618FB343C27EB4F995EFC691EDD212D61F1F03FE52553B38DAEB5DA758",
+  "notes": "Launcher V1.8.5 update.\n\nFixed\n- LARP 0.6.x CPU-optimized builds that run as larp-znver5.exe, larp-alderlake.exe or other larp-* processes are now recognized by the launch watchdog. Previously the launcher only recognized larp.exe, so after 10 minutes it treated the running game as a stale console and killed the whole launch tree.\n- Update preflight now also recognizes larp-* processes, so a compatibility layer cannot be overwritten while its game is running.\n- Launching with the console hidden no longer briefly flashes a minimized CMD window.\n\nUpdated\n- Dilih-Stable is recognized as a standalone branch, including its packages and badges.\n- Chinese interface text and tool descriptions are translated more consistently."
 }

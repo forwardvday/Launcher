@@ -229,7 +229,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.8.4";
+        private const string LauncherVersion = "1.8.5";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         // 部署 CloudBase 后把 usageReport 的 HTTPS 地址填在这里；留空时只本地计数，不上传。
         private const string UsageReportUrl = "https://github-launcher-d0fe69ep088bc347-1319284605.ap-shanghai.app.tcloudbase.com/usageReport";
@@ -1957,11 +1957,13 @@ namespace GTA6Launcher
                     string ext = Path.GetExtension(name).ToLowerInvariant();
                     PackageMeta meta = null;
                     bool matches = IsPackageFor(key, name);
-                    if (!matches && !knownKey)
+                    if (!matches)
                     {
+                        // 已知项目也允许走“项目名 + 变体”的通用匹配。
+                        // 发布方改名、换包名格式时，只要项目标识还在，就不该漏掉新版。
                         meta = ReadPackageMeta(files[i]);
                         matches = IsPackageForProject(family, installedName, files[i], name, meta);
-                        if (!matches) matches = IsPackageForFamily(family, name);
+                        if (matches && knownKey && !PackageVariantMatchesKey(key, name)) matches = false;
                     }
                     if (!matches) continue;
 
@@ -2063,9 +2065,17 @@ namespace GTA6Launcher
             else if (key == "larpcity" || key == "larpcity-amd" || key == "larpcity-arc") mapped = Path.Combine(root, "LarpCity");
             else if (key == "dilih")
             {
-                string larpCityDilih = Path.Combine(root, "LarpCity-dilih");
-                string dropIt = Path.Combine(root, "DropItLikeItsHot");
-                mapped = Directory.Exists(larpCityDilih) ? larpCityDilih : dropIt;
+                string[] candidates = new string[]
+                {
+                    Path.Combine(root, "dilih-stable"),
+                    Path.Combine(root, "Dilih-Stable"),
+                    Path.Combine(root, "LarpCity-dilih"),
+                    Path.Combine(root, "DropItLikeItsHot")
+                };
+                for (int i = 0; i < candidates.Length; i++)
+                {
+                    if (Directory.Exists(candidates[i])) { mapped = candidates[i]; break; }
+                }
             }
             else if (key == "cnf") mapped = Path.Combine(root, "CNF-Larp");
             else if (key == "nerr") mapped = Path.Combine(root, "CNF-Larp-Nerr");
@@ -2474,8 +2484,9 @@ namespace GTA6Launcher
                     && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0;
             if (key == "dilih")
                 return name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-                    && (name.IndexOf("Larp-dilih", StringComparison.OrdinalIgnoreCase) >= 0
-                        || name.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase));
+                    && name.IndexOf("src", StringComparison.OrdinalIgnoreCase) < 0
+                    && name.IndexOf("source", StringComparison.OrdinalIgnoreCase) < 0
+                    && Regex.IsMatch(name, @"(?i)(?:^|[-_ .])(?:larp[-_ ]?dilih|dilih(?:[-_ ]?stable)?|dropitlikeitshot)(?:$|[-_ .])");
             if (key == "cnf")
                 return (name.StartsWith("CNF-Larp-v", StringComparison.OrdinalIgnoreCase)
                     || name.StartsWith("CNF-Larp v", StringComparison.OrdinalIgnoreCase))
@@ -2511,6 +2522,23 @@ namespace GTA6Launcher
                 return name.StartsWith("ReVictory-RDNA3-v", StringComparison.OrdinalIgnoreCase)
                     && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
             return false;
+        }
+
+        // 通用包名回退只负责识别“是不是这个项目”，这里再守住显卡变体，
+        // 避免 NVIDIA 线被 AMD/ARC 包顶掉，也避免反过来。
+        private static bool PackageVariantMatchesKey(string key, string name)
+        {
+            string n = name ?? "";
+            bool amd = Regex.IsMatch(n, @"(?i)(?:^|[-_ .])amd(?:$|[-_ .])");
+            bool arc = Regex.IsMatch(n, @"(?i)(?:^|[-_ .])(?:arc|intel)(?:$|[-_ .])");
+            bool linux = Regex.IsMatch(n, @"(?i)(?:^|[-_ .])linux(?:$|[-_ .])");
+            if (key == "larp") return !amd && !linux;
+            if (key == "larp-amd") return amd && !linux;
+            if (key == "larp-linux") return linux && !amd;
+            if (key == "larpcity") return !amd && !arc;
+            if (key == "larpcity-amd") return amd && !arc;
+            if (key == "larpcity-arc") return arc && !amd;
+            return true;
         }
 
         private static readonly Regex FileVersionRx = new Regex(
@@ -3408,6 +3436,7 @@ namespace GTA6Launcher
             if (key == "oceandrive") return "OceanDrive";
             if (key == "vertex") return "Vertex";
             if (key == "revictory") return "单文件";
+            if (key == "dilih") return "Dilih-Stable";
             return "兼容层";
         }
 
@@ -3448,7 +3477,9 @@ namespace GTA6Launcher
 
         private static string Badge(string family, string key, string displayName)
         {
-            if (key == "dilih" || (!string.IsNullOrEmpty(displayName) && displayName.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase))) return "LC";
+            if (family.StartsWith("Dilih-Stable", StringComparison.OrdinalIgnoreCase)) return "DS";
+            if (key == "dilih" && family.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase)) return "DLH";
+            if (!string.IsNullOrEmpty(displayName) && displayName.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "LC";
             if (key == "nerr" || family.StartsWith("CNF-Larp-Nerr")) return "CNF";
             if (family.StartsWith("CNF-Larp")) return "CNF";
             if (family.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "LC";
@@ -3515,7 +3546,7 @@ namespace GTA6Launcher
         {
             string key = Convert.ToString(layer["familyKey"]);
             if (key == "by bogdy 6" || key == "by-bogdy-6") return "V";
-            if (key == "dilih") return "L";
+            if (key == "dilih") return "D";
             if (key == "nerr" || key == "cnf") return "C";
             string name = Convert.ToString(layer["displayName"]);
             if (string.IsNullOrEmpty(name)) name = Convert.ToString(layer["family"]);
@@ -3580,6 +3611,8 @@ namespace GTA6Launcher
 
         private static string FamilyKey(string family)
         {
+            if (family.StartsWith("Dilih-Stable", StringComparison.OrdinalIgnoreCase)
+                || family.StartsWith("Dilih Stable", StringComparison.OrdinalIgnoreCase)) return "dilih";
             if (family.StartsWith("DropItLikeItsHot", StringComparison.OrdinalIgnoreCase)
                 || family.StartsWith("Larp-dilih", StringComparison.OrdinalIgnoreCase)) return "dilih";
             if (family.StartsWith("CNF-Larp-Nerr")) return "nerr";
@@ -3796,8 +3829,14 @@ namespace GTA6Launcher
             return FamilyFrom(name);
         }
 
+        private static bool IsDilihStableName(string name)
+        {
+            return Regex.IsMatch(name ?? "", @"(?i)(?:^|[-_ ])dilih[-_ ]?stable(?:$|[-_ .])");
+        }
+
         private static string BranchMarkerFrom(string dir, string name)
         {
+            if (IsDilihStableName(name)) return "Dilih-Stable";
             if (Regex.IsMatch(name ?? "", @"(?i)(larp-dilih|\bdilih\b|dropitlikeitshot)"))
                 return "DropItLikeItsHot";
             string[] lines = new string[]
@@ -3808,6 +3847,8 @@ namespace GTA6Launcher
             };
             for (int i = 0; i < lines.Length; i++)
             {
+                if (Regex.IsMatch(lines[i] ?? "", @"(?i)^\s*(?:#+\s*)?dilih[-_ ]?stable\b"))
+                    return "Dilih-Stable";
                 if (Regex.IsMatch(lines[i] ?? "", @"(?i)^\s*(?:#+\s*)?(?:larp-dilih|dropitlikeitshot)\b"))
                     return "DropItLikeItsHot";
             }
@@ -3816,6 +3857,7 @@ namespace GTA6Launcher
 
         private static string FamilyFrom(string name)
         {
+            if (IsDilihStableName(name)) return "Dilih-Stable";
             if (Regex.IsMatch(name ?? "", @"(?i)(larp-dilih|\bdilih\b|dropitlikeitshot)"))
                 return "DropItLikeItsHot";
             if (name.StartsWith("LarpCity", StringComparison.OrdinalIgnoreCase)) return "LarpCity";
@@ -4544,9 +4586,26 @@ namespace GTA6Launcher
                 string line = ReadFirstLine(Path.Combine(dir, buildFiles[i]));
                 if (line.Length == 0) continue;
                 string v = VersionFromText(line, false);
+                if (v.Length == 0) v = VersionFromBuildLine(line);
                 if (v.Length > 0) return v;
             }
             return "";
+        }
+
+        /// <summary>
+        /// 有些发布包的 BUILD 首行写成“项目名 1.4, package …”，版本号没有 v 前缀。
+        /// 只认“项目名 + 点分版本”这种明确格式，避免把 Built 日期或说明里的数字当成版本。
+        /// </summary>
+        private static string VersionFromBuildLine(string line)
+        {
+            string text = (line ?? "").Trim().TrimStart('\uFEFF');
+            if (text.Length == 0) return "";
+            Match m = Regex.Match(text, @"^\s*([A-Za-z][A-Za-z0-9._-]*(?:\s+[A-Za-z][A-Za-z0-9._-]*){0,2})\s+v?(\d+(?:\.\d+){1,3})(?=$|[\s,;])", RegexOptions.IgnoreCase);
+            if (!m.Success) return "";
+            string head = m.Groups[1].Value.Trim();
+            if (Regex.IsMatch(head, @"(?i)^(built|build|packaged|compiled|generated|version)$")) return "";
+            string v = "v" + m.Groups[2].Value;
+            return IsZeroVersion(v) ? "" : v;
         }
 
         private static string VersionFromText(string text, bool allowBareVersion)
@@ -5091,17 +5150,37 @@ namespace GTA6Launcher
             }
         }
 
+        private static bool IsGameProcessName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            if (name.Equals("game_scarlett_master", StringComparison.OrdinalIgnoreCase)) return true;
+            if (name.Equals("darner", StringComparison.OrdinalIgnoreCase)) return true;
+            if (name.Equals("gta6", StringComparison.OrdinalIgnoreCase)) return true;
+            if (name.Equals("larp", StringComparison.OrdinalIgnoreCase)) return true;
+            // LARP 0.6.x 会按 CPU 自动切换到 larp-znver5.exe / larp-alderlake.exe 等，
+            // 进程名不再是固定 larp.exe，统一按 larp- 前缀识别（larp-launcher 不是游戏进程）。
+            if (name.StartsWith("larp-", StringComparison.OrdinalIgnoreCase)
+                && !name.StartsWith("larp-launcher", StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         private static bool IsGameRunning()
         {
-            string[] names = new string[] { "larp", "darner", "game_scarlett_master" };
-            for (int i = 0; i < names.Length; i++)
+            Process[] ps = Process.GetProcesses();
+            try
             {
-                try
+                for (int i = 0; i < ps.Length; i++)
                 {
-                    Process[] ps = Process.GetProcessesByName(names[i]);
-                    if (ps.Length > 0) return true;
+                    try
+                    {
+                        if (IsGameProcessName(ps[i].ProcessName)) return true;
+                    }
+                    catch { }
                 }
-                catch { }
+            }
+            finally
+            {
+                for (int i = 0; i < ps.Length; i++) { try { ps[i].Dispose(); } catch { } }
             }
             return false;
         }
@@ -5301,12 +5380,11 @@ namespace GTA6Launcher
             psi.WorkingDirectory = workDir;
             if (hidden)
             {
-                // 先创建一个最小化的控制台再立刻隐藏它。这样窗口真实存在，
-                // 启动器退出时可以把它恢复出来交给用户自己关；CreateNoWindow
-                // 创建出来的进程没有可恢复的窗口。
-                psi.UseShellExecute = true;
-                psi.CreateNoWindow = false;
-                psi.WindowStyle = ProcessWindowStyle.Minimized;
+                // 直接创建无控制台进程，避免“先弹一个最小化 CMD 再隐藏”的闪烁。
+                // 脚本输出和 pause 都通过 <nul 丢弃，不留下占用目录的隐藏 cmd。
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
             }
             else
             {
@@ -5320,15 +5398,13 @@ namespace GTA6Launcher
             Process p = Process.Start(psi);
             if (hidden && p != null)
             {
-                IntPtr hwnd = WaitForConsoleWindow(p, 1200);
-                if (hwnd != IntPtr.Zero) ShowWindow(hwnd, 0); // SW_HIDE
                 lock (launchWatches)
                 {
                     launchWatches.Add(new LaunchWatch
                     {
                         CmdPid = p.Id,
                         Started = DateTime.Now,
-                        ConsoleHwnd = hwnd
+                        ConsoleHwnd = IntPtr.Zero
                     });
                 }
             }
@@ -5446,35 +5522,29 @@ namespace GTA6Launcher
         private static int FindGameStartedAfter(DateTime started)
         {
             // 兼容层的游戏不一定以 game_scarlett_master 这个进程名出现：
-            // LARP 系是把标题 exe 读进 larp.exe 里跑，Darner 是 darner.exe，
-            // 所以只认一个名字会永远找不到游戏，十分钟后被当成“无效启动”杀掉。
-            string[] names = new string[] { "game_scarlett_master", "larp", "darner", "gta6" };
-            for (int n = 0; n < names.Length; n++)
+            // LARP 系是把标题 exe 读进 larp.exe / larp-znver5.exe / larp-alderlake.exe 里跑，
+            // Darner 是 darner.exe，所以只认固定名字会永远找不到游戏，十分钟后被当成“无效启动”杀掉。
+            Process[] ps = Process.GetProcesses();
+            try
             {
-                try
+                for (int i = 0; i < ps.Length; i++)
                 {
-                    Process[] ps = Process.GetProcessesByName(names[n]);
                     try
                     {
-                        for (int i = 0; i < ps.Length; i++)
+                        string pname = ps[i].ProcessName;
+                        if (!IsGameProcessName(pname)) continue;
+                        if (ps[i].StartTime >= started.AddSeconds(-2))
                         {
-                            try
-                            {
-                                if (ps[i].StartTime >= started.AddSeconds(-2))
-                                {
-                                    Boot.Trace("watch: game process " + names[n] + " pid " + ps[i].Id);
-                                    return ps[i].Id;
-                                }
-                            }
-                            catch { }
+                            Boot.Trace("watch: game process " + pname + " pid " + ps[i].Id);
+                            return ps[i].Id;
                         }
                     }
-                    finally
-                    {
-                        for (int i = 0; i < ps.Length; i++) { try { ps[i].Dispose(); } catch { } }
-                    }
+                    catch { }
                 }
-                catch { }
+            }
+            finally
+            {
+                for (int i = 0; i < ps.Length; i++) { try { ps[i].Dispose(); } catch { } }
             }
             return 0;
         }
