@@ -229,7 +229,7 @@ namespace GTA6Launcher
         private FileSystemWatcher repoWatcher;
         private System.Windows.Forms.Timer watchDebounce;
         private System.Windows.Forms.Timer repoDebounce;
-        private const string LauncherVersion = "1.8.5";
+        private const string LauncherVersion = "1.8.6";
         private const string LauncherManifestUrl = "https://github.com/forwardvday/Launcher/releases/latest/download/latest.json";
         // 部署 CloudBase 后把 usageReport 的 HTTPS 地址填在这里；留空时只本地计数，不上传。
         private const string UsageReportUrl = "https://github-launcher-d0fe69ep088bc347-1319284605.ap-shanghai.app.tcloudbase.com/usageReport";
@@ -252,6 +252,13 @@ namespace GTA6Launcher
         private bool webReady;
         private bool lastMaximized;
         private string lastUpdateSignature = "";
+        // 后台扫描：同一时间只跑一次，扫描期间来的新请求合并成一次补扫；toast 等 UI 操作统一回 UI 线程处理。
+        private int layersScanBusy;
+        private int layersScanAgain;
+        private string layersPendingToast = "";
+        private bool layersCheckReport;
+        private int watchKickPending;
+        private int repoKickPending;
         private System.Windows.Forms.Timer updateTimer;
         private System.Windows.Forms.Timer repoUpdateTimer;
         private System.Windows.Forms.Timer launchWatchTimer;
@@ -1347,41 +1354,123 @@ namespace GTA6Launcher
         private void SendLayers(string toast)
         {
             if (!webReady) return;
+            if (!string.IsNullOrEmpty(toast)) layersPendingToast = toast;
+            StartLayersScan();
+        }
+
+        // 扫描放到后台线程：目录遍历、读热键文档、统计工具文件和比对仓库都要花时间，
+        // 在 UI 线程同步跑会让窗口每次刷新都卡一下；扫描期间再来请求只记一次补扫。
+        private void StartLayersScan()
+        {
+            if (!webReady) return;
+            if (System.Threading.Interlocked.CompareExchange(ref layersScanBusy, 1, 0) != 0)
+            {
+                System.Threading.Interlocked.Exchange(ref layersScanAgain, 1);
+                return;
+            }
+            Task.Factory.StartNew(delegate
+            {
+                List<Dictionary<string, object>> list = null;
+                List<Dictionary<string, object>> tools = null;
+                string error = "";
+                try
+                {
+                    list = ScanLayers();
+                    tools = ScanToolFolder();
+                }
+                catch (Exception ex) { error = ex.ToString(); }
+                try
+                {
+                    if (IsDisposed)
+                    {
+                        System.Threading.Interlocked.Exchange(ref layersScanBusy, 0);
+                        return;
+                    }
+                    // 文件 IO 已经结束，先把忙标记清掉再回 UI 线程；这样更新预检等待扫描结束时不会卡在等 UI 线程。
+                    System.Threading.Interlocked.Exchange(ref layersScanBusy, 0);
+                    BeginInvoke(new Action(delegate { FinishLayersScan(list, tools, error); }));
+                }
+                catch
+                {
+                    System.Threading.Interlocked.Exchange(ref layersScanBusy, 0);
+                }
+            });
+        }
+
+        // 后台扫描正在读兼容层目录时，等它把文件句柄放开（最多 timeoutMs），避免更新前的目录改名探测被误判成“目录被占用”。
+        private void WaitForLayersScanIdle(int timeoutMs)
+        {
+            int waited = 0;
+            while (System.Threading.Interlocked.CompareExchange(ref layersScanBusy, 0, 0) != 0 && waited < timeoutMs)
+            {
+                System.Threading.Thread.Sleep(50);
+                waited += 50;
+            }
+        }
+
+        private void FinishLayersScan(List<Dictionary<string, object>> list, List<Dictionary<string, object>> tools, string error)
+        {
+            string toast = layersPendingToast;
+            layersPendingToast = "";
+            bool checkReport = layersCheckReport;
+            layersCheckReport = false;
             try
             {
-                List<Dictionary<string, object>> list = ScanLayers();
-                List<Dictionary<string, object>> tools = ScanToolFolder();
-                Dictionary<string, object> msg = new Dictionary<string, object>();
-                msg["cmd"] = "layers";
-                msg["list"] = list;
-                msg["tools"] = tools;
-                web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
-                if (!string.IsNullOrEmpty(toast)) Toast(toast + " · 工具 " + tools.Count + " 个");
-                int updates = 0;
-                string updateNames = "";
-                string signature = "";
-                for (int i = 0; i < list.Count; i++)
+                if (error.Length > 0)
                 {
-                    if (Convert.ToBoolean(list[i]["updateAvailable"]))
+                    Boot.Trace("send layers fail " + error);
+                }
+                else if (list != null && tools != null && webReady)
+                {
+                    Dictionary<string, object> msg = new Dictionary<string, object>();
+                    msg["cmd"] = "layers";
+                    msg["list"] = list;
+                    msg["tools"] = tools;
+                    web.CoreWebView2.PostWebMessageAsJson(json.Serialize(msg));
+                    if (!string.IsNullOrEmpty(toast)) Toast(toast + " · 工具 " + tools.Count + " 个");
+                    int updates = 0;
+                    string updateNames = "";
+                    string signature = "";
+                    for (int i = 0; i < list.Count; i++)
                     {
-                        updates++;
-                        if (updateNames.Length > 0) updateNames += "、";
-                        updateNames += Convert.ToString(list[i]["family"]) + " " + Convert.ToString(list[i]["latestVersion"]);
-                        signature += Convert.ToString(list[i]["familyKey"]) + "=" + Convert.ToString(list[i]["latestVersion"]) + ";";
+                        if (Convert.ToBoolean(list[i]["updateAvailable"]))
+                        {
+                            updates++;
+                            if (updateNames.Length > 0) updateNames += "、";
+                            updateNames += Convert.ToString(list[i]["family"]) + " " + Convert.ToString(list[i]["latestVersion"]);
+                            signature += Convert.ToString(list[i]["familyKey"]) + "=" + Convert.ToString(list[i]["latestVersion"]) + ";";
+                        }
                     }
+                    if (checkReport)
+                    {
+                        if (updates > 0)
+                        {
+                            lastUpdateSignature = signature;
+                            Toast("仓库里有 " + updates + " 个新版：" + updateNames + "，请自行替换版本目录后重扫。");
+                        }
+                        else
+                        {
+                            lastUpdateSignature = "";
+                            Toast("已是最新：仓库里没有比已装版本更高的包。");
+                        }
+                    }
+                    else
+                    {
+                        if (updates > 0 && signature != lastUpdateSignature)
+                        {
+                            lastUpdateSignature = signature;
+                            Toast("仓库里有 " + updates + " 个新版：" + updateNames + "，请自行替换版本目录。");
+                        }
+                        if (updates == 0) lastUpdateSignature = "";
+                    }
+                    Boot.Trace("layers " + list.Count);
                 }
-                if (updates > 0 && signature != lastUpdateSignature)
-                {
-                    lastUpdateSignature = signature;
-                    Toast("仓库里有 " + updates + " 个新版：" + updateNames + "，请自行替换版本目录。");
-                }
-                if (updates == 0) lastUpdateSignature = "";
-                Boot.Trace("layers " + list.Count);
             }
             catch (Exception ex)
             {
                 Boot.Trace("send layers fail " + ex);
             }
+            if (System.Threading.Interlocked.Exchange(ref layersScanAgain, 0) != 0) StartLayersScan();
         }
 
         private void Toast(string text)
@@ -1470,13 +1559,22 @@ namespace GTA6Launcher
                 string name = Path.GetFileName(dir);
                 if (string.Equals(name, "工具", StringComparison.OrdinalIgnoreCase)) continue;
                 if (string.Equals(name, "备份", StringComparison.OrdinalIgnoreCase)) continue;
-                if (ScanLayerGeneric(dir) == null) continue;
-
-                Dictionary<string, object> layer = BuildLayer(dir, name);
-                if (layer != null)
+                try
                 {
-                    layer["lastUsed"] = string.Equals(name, lastUsed, StringComparison.OrdinalIgnoreCase);
-                    list.Add(layer);
+                    // 每个层只扫一遍通用信息，直接交给 BuildLayer 复用，不再在里面重扫第二次。
+                    LayerScanInfo layerScan = ScanLayerGeneric(dir);
+                    if (layerScan == null) continue;
+
+                    Dictionary<string, object> layer = BuildLayer(dir, name, layerScan);
+                    if (layer != null)
+                    {
+                        layer["lastUsed"] = string.Equals(name, lastUsed, StringComparison.OrdinalIgnoreCase);
+                        list.Add(layer);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Boot.Trace("scan layer fail " + name + ": " + ex.Message);
                 }
             }
 
@@ -1532,9 +1630,9 @@ namespace GTA6Launcher
             catch { return "所选"; }
         }
 
-        private Dictionary<string, object> BuildLayer(string dir, string name)
+        private Dictionary<string, object> BuildLayer(string dir, string name, LayerScanInfo scan = null)
         {
-            LayerScanInfo scan = ScanLayerGeneric(dir);
+            if (scan == null) scan = ScanLayerGeneric(dir);
             if (scan == null) return null;
             dir = scan.Root;
             string family = FamilyFromForLayer(dir, name);
@@ -1950,7 +2048,9 @@ namespace GTA6Launcher
             {
                 string dir = dirs[d];
                 if (!Directory.Exists(dir)) continue;
-                string[] files = Directory.GetFiles(dir);
+                string[] files;
+                try { files = Directory.GetFiles(dir); }
+                catch { continue; }
                 for (int i = 0; i < files.Length; i++)
                 {
                     string name = Path.GetFileName(files[i]);
@@ -2042,7 +2142,9 @@ namespace GTA6Launcher
             // 目录名和项目名对不上时，直接扫目录里的包名。
             for (int i = 0; i < candidates.Count; i++)
             {
-                string[] files = Directory.GetFiles(candidates[i]);
+                string[] files;
+                try { files = Directory.GetFiles(candidates[i]); }
+                catch { continue; }
                 for (int j = 0; j < files.Length; j++)
                 {
                     if (IsPackageForProject(family, installedName, files[j], Path.GetFileName(files[j]))
@@ -2108,12 +2210,16 @@ namespace GTA6Launcher
         {
             List<string> list = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            string[] direct = Directory.GetDirectories(root);
+            string[] direct;
+            try { direct = Directory.GetDirectories(root); }
+            catch { return list; }
             for (int i = 0; i < direct.Length; i++)
             {
                 if (seen.Add(Path.GetFullPath(direct[i]))) list.Add(direct[i]);
                 // 只展开一层，覆盖“其他项目/项目名”这种仓库布局。
-                string[] nested = Directory.GetDirectories(direct[i]);
+                string[] nested;
+                try { nested = Directory.GetDirectories(direct[i]); }
+                catch { continue; }
                 for (int j = 0; j < nested.Length; j++)
                 {
                     if (seen.Add(Path.GetFullPath(nested[j]))) list.Add(nested[j]);
@@ -2690,21 +2796,9 @@ namespace GTA6Launcher
 
         private void CheckUpdates()
         {
-            List<Dictionary<string, object>> list = ScanLayers();
-            int n = 0;
-            string names = "";
-            for (int i = 0; i < list.Count; i++)
-            {
-                if (Convert.ToBoolean(list[i]["updateAvailable"]))
-                {
-                    n++;
-                    if (names.Length > 0) names += "、";
-                    names += Convert.ToString(list[i]["family"]) + " " + Convert.ToString(list[i]["latestVersion"]);
-                }
-            }
+            // 走同一套后台扫描，扫描结束后在 FinishLayersScan 里给出“已是最新/有 N 个新版”的汇总提示。
+            layersCheckReport = true;
             SendLayers(null);
-            if (n > 0) Toast("仓库里有 " + n + " 个新版：" + names + "，请自行替换版本目录后重扫。");
-            else Toast("已是最新：仓库里没有比已装版本更高的包。");
         }
 
         private void SendLauncherVersion()
@@ -5155,7 +5249,8 @@ namespace GTA6Launcher
             if (string.IsNullOrEmpty(name)) return false;
             if (name.Equals("game_scarlett_master", StringComparison.OrdinalIgnoreCase)) return true;
             if (name.Equals("darner", StringComparison.OrdinalIgnoreCase)) return true;
-            if (name.Equals("gta6", StringComparison.OrdinalIgnoreCase)) return true;
+            // 不能把 gta6 当成游戏进程：启动器自己就叫 GTA6.exe，认它会让 IsGameRunning 永远为 true，
+            // 更新时一直误报“游戏或兼容层正在运行”。
             if (name.Equals("larp", StringComparison.OrdinalIgnoreCase)) return true;
             // LARP 0.6.x 会按 CPU 自动切换到 larp-znver5.exe / larp-alderlake.exe 等，
             // 进程名不再是固定 larp.exe，统一按 larp- 前缀识别（larp-launcher 不是游戏进程）。
@@ -5166,6 +5261,8 @@ namespace GTA6Launcher
 
         private static bool IsGameRunning()
         {
+            int selfPid = 0;
+            try { selfPid = Process.GetCurrentProcess().Id; } catch { }
             Process[] ps = Process.GetProcesses();
             try
             {
@@ -5173,6 +5270,7 @@ namespace GTA6Launcher
                 {
                     try
                     {
+                        if (selfPid != 0 && ps[i].Id == selfPid) continue;
                         if (IsGameProcessName(ps[i].ProcessName)) return true;
                     }
                     catch { }
@@ -5249,6 +5347,7 @@ namespace GTA6Launcher
 
             // 目录改名探测：游戏、配置脚本、cmd/powershell 或杀软只要占着目录，
             // 这里就会失败，而且此时还没有覆盖任何文件。
+            WaitForLayersScanIdle(3000);
             string probe = Path.Combine(Path.GetDirectoryName(dir), ".gta6_rename_probe_" + Guid.NewGuid().ToString("N"));
             try
             {
@@ -5780,9 +5879,12 @@ namespace GTA6Launcher
             FileSystemWatcher watcher = new FileSystemWatcher(path);
             watcher.IncludeSubdirectories = true;
             watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName;
-            watcher.Created += delegate { KickRepoWatch(); };
-            watcher.Deleted += delegate { KickRepoWatch(); };
-            watcher.Renamed += delegate { KickRepoWatch(); };
+            watcher.Created += delegate(object s, FileSystemEventArgs e) { if (RepoWatchRelevant(e.FullPath, path)) KickRepoWatch(); };
+            watcher.Deleted += delegate(object s, FileSystemEventArgs e) { if (RepoWatchRelevant(e.FullPath, path)) KickRepoWatch(); };
+            watcher.Renamed += delegate(object s, RenamedEventArgs e)
+            {
+                if (RepoWatchRelevant(e.FullPath, path) || RepoWatchRelevant(e.OldFullPath, path)) KickRepoWatch();
+            };
             watcher.EnableRaisingEvents = true;
             return watcher;
         }
@@ -5795,17 +5897,36 @@ namespace GTA6Launcher
 
         private void KickRepoWatch()
         {
+            // FileSystemWatcher 一次批量操作会连发大量事件；这里合并成一次 BeginInvoke，避免消息队列被灌满。
+            if (System.Threading.Interlocked.Exchange(ref repoKickPending, 1) == 1) return;
             try
             {
-                if (IsDisposed) return;
+                if (IsDisposed) { System.Threading.Interlocked.Exchange(ref repoKickPending, 0); return; }
                 BeginInvoke(new Action(delegate
                 {
+                    System.Threading.Interlocked.Exchange(ref repoKickPending, 0);
                     if (intervalSeconds != 0 || repoDebounce == null) return;
                     repoDebounce.Stop();
                     repoDebounce.Start();
                 }));
             }
-            catch { }
+            catch { System.Threading.Interlocked.Exchange(ref repoKickPending, 0); }
+        }
+
+        // FindUpdate 只列仓库根下一层和两层项目目录里的包文件；源码目录之类的深层变化不会影响比对结果。
+        private static bool RepoWatchRelevant(string fullPath, string watchRoot)
+        {
+            try
+            {
+                string root = Path.GetFullPath(watchRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                string full = Path.GetFullPath(fullPath ?? "");
+                if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return true;
+                string[] parts = full.Substring(root.Length).Split(
+                    new char[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                    StringSplitOptions.RemoveEmptyEntries);
+                return parts.Length <= 3;
+            }
+            catch { return true; }
         }
 
         private void ApplyIntervalMode()
@@ -5841,9 +5962,9 @@ namespace GTA6Launcher
             StopWatchers();
             try
             {
-                layersWatcher = CreateWatcher(victoryRoot);
+                layersWatcher = CreateWatcher(victoryRoot, true);
                 if (!SamePath(toolsRoot, victoryRoot))
-                    toolsWatcher = CreateWatcher(toolsRoot);
+                    toolsWatcher = CreateWatcher(toolsRoot, false);
             }
             catch (Exception ex)
             {
@@ -5851,17 +5972,44 @@ namespace GTA6Launcher
             }
         }
 
-        private FileSystemWatcher CreateWatcher(string path)
+        private FileSystemWatcher CreateWatcher(string path, bool layerFilter)
         {
             if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return null;
             FileSystemWatcher watcher = new FileSystemWatcher(path);
             watcher.IncludeSubdirectories = true;
             watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName;
-            watcher.Created += delegate { KickWatch(); };
-            watcher.Deleted += delegate { KickWatch(); };
-            watcher.Renamed += delegate { KickWatch(); };
+            watcher.Created += delegate(object s, FileSystemEventArgs e) { if (!layerFilter || LayerWatchRelevant(e.FullPath, path)) KickWatch(); };
+            watcher.Deleted += delegate(object s, FileSystemEventArgs e) { if (!layerFilter || LayerWatchRelevant(e.FullPath, path)) KickWatch(); };
+            watcher.Renamed += delegate(object s, RenamedEventArgs e)
+            {
+                if (!layerFilter || LayerWatchRelevant(e.FullPath, path) || LayerWatchRelevant(e.OldFullPath, path)) KickWatch();
+            };
             watcher.EnableRaisingEvents = true;
             return watcher;
+        }
+
+        // 扫描只看 victory 根目录和每个层的浅层文件（跳过 cache/data/logs/mods 等 LayerSkipDirs，最多 4 层子目录）。
+        // 游戏运行时往这些被跳过目录里写日志/缓存很频繁，这些变化不会改变扫描结果，直接忽略，避免反复重扫。
+        private static bool LayerWatchRelevant(string fullPath, string watchRoot)
+        {
+            try
+            {
+                string root = Path.GetFullPath(watchRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                string full = Path.GetFullPath(fullPath ?? "");
+                if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return true;
+                string[] parts = full.Substring(root.Length).Split(
+                    new char[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                    StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length <= 1) return true;
+                if (string.Equals(parts[0], "备份", StringComparison.OrdinalIgnoreCase)) return false;
+                if (parts.Length > 6) return false;
+                for (int i = 1; i < parts.Length; i++)
+                {
+                    if (IsLayerSkipDir(parts[i])) return false;
+                }
+                return true;
+            }
+            catch { return true; }
         }
 
         private void StopWatchers()
@@ -5874,17 +6022,20 @@ namespace GTA6Launcher
 
         private void KickWatch()
         {
+            // FileSystemWatcher 一次批量操作会连发大量事件；这里合并成一次 BeginInvoke，避免消息队列被灌满。
+            if (System.Threading.Interlocked.Exchange(ref watchKickPending, 1) == 1) return;
             try
             {
-                if (IsDisposed) return;
+                if (IsDisposed) { System.Threading.Interlocked.Exchange(ref watchKickPending, 0); return; }
                 BeginInvoke(new Action(delegate
                 {
+                    System.Threading.Interlocked.Exchange(ref watchKickPending, 0);
                     if (intervalSeconds != 0 || watchDebounce == null) return;
                     watchDebounce.Stop();
                     watchDebounce.Start();
                 }));
             }
-            catch { }
+            catch { System.Threading.Interlocked.Exchange(ref watchKickPending, 0); }
         }
 
         private void InitTrayIcon()

@@ -1,15 +1,28 @@
 # Launcher
 
-Game launcher V1.8.5 for Windows.
+Game launcher V1.8.6 for Windows.
 
 ## Download
 
-Download `launcher-v1.8.5.zip` from the latest release, extract it, and run `launcher.exe`.
+Download `launcher-v1.8.6.zip` from the latest release, extract it, and run `launcher.exe`.
 
 The package contains:
 
 - `launcher.exe` - launcher application
 - `latest.json` - update manifest
+
+## What's new in 1.8.6
+
+Fixed:
+
+- Updating a compatibility layer no longer falsely reports "game or compatibility layer is running". The launcher's own process is named `GTA6.exe`, and the launcher treated any `gta6` process as the game, so every update was blocked while the launcher itself was open. Its own process is now ignored when checking for a running game, while real game processes (`game_scarlett_master.exe`, `larp.exe`, `larp-*`, `darner.exe`) still block updates as before.
+- Scanning no longer freezes the window. Folder scans, hotkey document reads, tool folder counting and repository comparison now run on a background thread, one scan at a time; requests that arrive during a scan are merged into one follow-up scan.
+- Each build folder is scanned once per refresh instead of twice.
+
+Updated:
+
+- File watching ignores changes that cannot affect the scan result (files inside a layer's `cache`, `data`, `logs`, `mods`, `docs` and other skipped folders, deeper repository source folders, and the backup folder), so the launcher no longer rescans continuously while the game or a repository download writes files. Watch events are also coalesced so large bursts no longer flood the UI thread.
+- A scan no longer aborts when a repository folder disappears mid-scan (for example while a package folder is being renamed or deleted).
 
 ## What's new in 1.8.5
 

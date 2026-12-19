@@ -1,6 +1,6 @@
 {
-  "version": "1.8.5",
-  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8.5/launcher-v1.8.5.zip",
-  "sha256": "31736A618FB343C27EB4F995EFC691EDD212D61F1F03FE52553B38DAEB5DA758",
-  "notes": "Launcher V1.8.5 update.\n\nFixed\n- LARP 0.6.x CPU-optimized builds that run as larp-znver5.exe, larp-alderlake.exe or other larp-* processes are now recognized by the launch watchdog. Previously the launcher only recognized larp.exe, so after 10 minutes it treated the running game as a stale console and killed the whole launch tree.\n- Update preflight now also recognizes larp-* processes, so a compatibility layer cannot be overwritten while its game is running.\n- Launching with the console hidden no longer briefly flashes a minimized CMD window.\n\nUpdated\n- Dilih-Stable is recognized as a standalone branch, including its packages and badges.\n- Chinese interface text and tool descriptions are translated more consistently."
+  "version": "1.8.6",
+  "url": "https://github.com/forwardvday/Launcher/releases/download/v1.8.6/launcher-v1.8.6.zip",
+  "sha256": "698571441834570CCFD72A5CA5707CB3CEA572B55A02F46D787B20CB07823C29",
+  "notes": "Launcher V1.8.6 update.\n\nFixed\n- Updating a compatibility layer no longer falsely reports that the game or compatibility layer is running. The launcher's own GTA6.exe process was being treated as the game, so every update was blocked while the launcher was open. Real game processes (game_scarlett_master.exe, larp.exe, larp-*, darner.exe) still block updates as before.\n- Scanning no longer freezes the window. Scans now run on a background thread, one at a time, and each build folder is scanned once per refresh instead of twice.\n\nUpdated\n- File watching ignores changes that cannot affect scan results and coalesces large event bursts, so the launcher no longer rescans continuously while the game or a repository download writes files.\n- A scan no longer aborts when a repository folder disappears mid-scan."
 }
